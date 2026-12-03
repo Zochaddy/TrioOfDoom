@@ -157,6 +157,14 @@ async function getAll(force) {
 
   const players = raw.map(({ matches, ...p }) => p.error ? p : {
     ...p, stats: aggregate(matches.filter((m) => seasonOf(m) === act)),
+    // Diagnostics: what the API returned, so gaps vs other trackers can be traced.
+    debug: {
+      fetched: matches.length,
+      seasons: matches.reduce((acc, m) => { const k = seasonOf(m) ?? 'none'; acc[k] = (acc[k] || 0) + 1; return acc; }, {}),
+      newest: matches[0]?.meta?.started_at ?? null,
+      oldest: matches.at(-1)?.meta?.started_at ?? null,
+      oldestInAct: matches.filter((m) => seasonOf(m) === act).at(-1)?.meta?.started_at ?? null,
+    },
   });
   cache = { at: Date.now(), data: { updatedAt: new Date().toISOString(), act, players } };
   return cache.data;
