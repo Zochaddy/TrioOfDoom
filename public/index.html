@@ -12,7 +12,7 @@
     --text: #eef4f3; --muted: #9fb3b1; --line: rgba(255,255,255,.09);
     --panel: rgba(10, 22, 26, .86); --panel-2: rgba(255,255,255,.04);
     --win: #3ee0a8; --loss: #ff5d6c; --best: #ffd166;
-    --p0: #36d6c8; --p1: #ff7a5c; --p2: #b58cff;
+    --p0: #21b3a8; --p1: #ec6a4e; --p2: #a07cf0;
   }
   * { box-sizing: border-box; }
   body {
@@ -129,6 +129,70 @@
   .L { background: rgba(255,93,108,.18); color: var(--loss); }
   .D { background: rgba(255,255,255,.1); color: var(--muted); }
   #status { text-align: center; padding: 80px 0; color: var(--muted); }
+  [data-match] { cursor: pointer; }
+  .match[data-match]:hover { background: rgba(255,255,255,.09); }
+
+  /* Recent form */
+  .trend { display: grid; grid-template-columns: 1fr 70px 70px 22px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .trend:last-child { border: 0; }
+  .trend.head { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; padding-top: 0; }
+  .trend > :not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+  .trend b { font-weight: 700; }
+  .arrow { font-size: 12px; }
+  .arrow.up { color: var(--win); } .arrow.down { color: var(--loss); } .arrow.flat { color: var(--muted); }
+
+  /* Games together */
+  .tg { display: grid; grid-template-columns: 1fr 42px 58px 48px 44px; gap: 4px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .tg:last-child { border: 0; }
+  .tg.head { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; padding-top: 0; }
+  .tg > :not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+  .tg .who { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .tg .who i { width: 8px; height: 8px; border-radius: 50%; background: var(--wc, var(--muted)); flex: none; }
+  .tg.empty { color: var(--muted); }
+
+  /* Rank history chart */
+  .chart-wrap { position: relative; }
+  .chart-wrap svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart-wrap .grid-line { stroke: rgba(255,255,255,.08); stroke-width: 1; }
+  .chart-wrap .grid-label { fill: var(--muted); font: 600 9px Inter, sans-serif; text-transform: uppercase; letter-spacing: .5px; }
+  .chart-wrap .hit { fill: transparent; cursor: pointer; }
+  .tip {
+    position: absolute; pointer-events: none; background: #0b171a; border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 10px; font-size: 12px; white-space: nowrap; transform: translate(-50%, calc(-100% - 12px));
+    box-shadow: 0 6px 18px rgba(0,0,0,.4); z-index: 2;
+  }
+  .rr-summary { display: flex; justify-content: space-between; margin-top: 10px; font-size: 13px; }
+  details { margin-top: 8px; font-size: 13px; }
+  summary { cursor: pointer; color: var(--muted); }
+  .rr-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+  .rr-table td, .rr-table th { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+  .rr-table th { color: var(--muted); font-weight: 500; }
+
+  /* Records */
+  .records { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rec { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; }
+  .rec[data-match]:hover { background: rgba(255,255,255,.09); }
+  .rec .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .rec .val { font: 700 24px Oswald, sans-serif; line-height: 1.2; }
+  .rec .ctx { font-size: 12px; color: var(--muted); }
+
+  /* Match popup */
+  .modal { position: fixed; inset: 0; background: rgba(2,8,10,.75); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto; z-index: 10; }
+  .modal[hidden] { display: none; }
+  .modal-box { width: 100%; max-width: 880px; background: #0c1b1f; border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .modal-head .title { font: 700 24px Oswald, sans-serif; text-transform: uppercase; letter-spacing: 1px; }
+  .team-title { display: flex; justify-content: space-between; font: 700 14px Oswald, sans-serif; text-transform: uppercase; letter-spacing: 1px; margin: 14px 0 6px; }
+  .sb { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .sb th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; text-align: right; padding: 6px 8px; }
+  .sb td { padding: 6px 8px; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+  .sb th:first-child, .sb td:first-child { text-align: left; }
+  .sb .pl { display: flex; align-items: center; gap: 8px; }
+  .sb .pl img { width: 26px; height: 26px; border-radius: 5px; }
+  .sb .pl img.tier { width: 22px; height: 22px; border-radius: 0; }
+  .sb tr.ours td { background: rgba(255,255,255,.05); }
+  .sb tr.ours td:first-child { box-shadow: inset 3px 0 0 var(--c); }
+  .sb-wrap { overflow-x: auto; }
 </style>
 </head>
 <body>
@@ -146,14 +210,23 @@
     <div id="players" class="grid"></div>
     <h2>Head to head <span class="h2-note" id="h2h-note">(Last 50 Matches)</span></h2>
     <div id="compare" class="grid"></div>
+    <h2>Recent form <span class="h2-note">(Last 10 vs Last 50)</span></h2>
+    <div id="form" class="grid"></div>
+    <h2>Games together <span class="h2-note" id="trio-note"></span></h2>
+    <div id="together" class="grid"></div>
+    <h2>Rank history <span class="h2-note">(Recent ranked games)</span></h2>
+    <div id="rankhist" class="grid"></div>
+    <h2>Records <span class="h2-note" id="rec-note">(Last 50 Matches)</span></h2>
+    <div id="records" class="grid"></div>
     <h2>Top agents</h2>
     <div id="agents" class="grid"></div>
     <h2>Maps</h2>
     <div id="maps" class="grid"></div>
-    <h2>Recent matches</h2>
+    <h2>Recent matches <span class="h2-note">(click a match for the scoreboard)</span></h2>
     <div id="recent" class="grid"></div>
   </div>
 </main>
+<div class="modal" id="modal" hidden><div class="modal-box" id="modal-box"></div></div>
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -176,7 +249,7 @@ const METRICS = [
 
 // Game art (agent icons, roles, map images, rank icons) from the community valorant-api.com.
 // If it's unreachable the page still works, just without images.
-const assets = { agents: {}, maps: {}, tiers: {} };
+const assets = { agents: {}, maps: {}, tiers: {}, tierNames: {} };
 const assetsReady = (async () => {
   const get = (u) => fetch(u).then((r) => r.json()).then((j) => j.data).catch(() => []);
   const [agents, maps, tiers] = await Promise.all([
@@ -186,7 +259,7 @@ const assetsReady = (async () => {
   ]);
   for (const a of agents) assets.agents[a.displayName.toLowerCase()] = { icon: a.displayIcon, role: a.role?.displayName, roleIcon: a.role?.displayIcon };
   for (const m of maps) assets.maps[m.displayName.toLowerCase()] ||= { list: m.listViewIcon, splash: m.splash };
-  for (const t of (tiers.at?.(-1)?.tiers || [])) assets.tiers[t.tier] = t.largeIcon;
+  for (const t of (tiers.at?.(-1)?.tiers || [])) { assets.tiers[t.tier] = t.largeIcon; assets.tierNames[t.tier] = t.tierName; }
   const bg = assets.maps[BG_MAP.toLowerCase()]?.splash;
   if (bg) document.querySelector('#bg').style.setProperty('--bg-img', `url("${bg}")`);
 })();
@@ -279,14 +352,179 @@ function render(data) {
 
   $('#recent').innerHTML = ok.map((p) => `<div class="card tinted" style="--c:${ci(p)}">
     <div class="col-title"><span class="dot"></span>${esc(p.name)}</div>
-    ${p.stats.recent.map((m) => `<div class="match" style="--rc:${m.result === 'W' ? 'var(--win)' : m.result === 'L' ? 'var(--loss)' : 'var(--muted)'}">
+    ${p.stats.recent.map((m) => `<div class="match" ${m.id ? `data-match="${esc(m.id)}" role="button" tabindex="0"` : ''} style="--rc:${m.result === 'W' ? 'var(--win)' : m.result === 'L' ? 'var(--loss)' : 'var(--muted)'}">
       ${img(agentOf(m.agent).icon, m.agent)}
       <div class="mid"><b>${esc(m.map)}</b> <span class="muted">${esc(m.agent)}</span></div>
       <span class="kda">${esc(m.kda)}</span> <span class="pill ${m.result}">${esc(m.score)}</span></div>`).join('')}
   </div>`).join('');
 
+  renderForm(ok, ci);
+  renderTogether(data, ok, ci);
+  renderRankHistory(ok, ci);
+  renderRecords(data, ok, ci);
+  trio = ok.map((p) => `${p.name}#${p.tag}`.toLowerCase());
+  trioColor = Object.fromEntries(ok.map((p) => [`${p.name}#${p.tag}`.toLowerCase(), ci(p)]));
+
   $('#status').hidden = true; $('#app').hidden = false;
 }
+
+const title = (p, c) => `<div class="col-title"><span class="dot"></span>${esc(p.name)}</div>`;
+const fmtDate = (d) => d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+
+// 3. Recent form: last 10 games vs the full window, with an up/down arrow.
+function renderForm(ok, ci) {
+  const rows = [['Win rate', 'winRate', '%'], ['K/D', 'kd', ''], ['ACS', 'acs', ''], ['ADR', 'adr', ''], ['Headshot %', 'hsPct', '%']];
+  $('#form').innerHTML = ok.map((p) => {
+    const { last10, all } = p.stats.form;
+    return `<div class="card tinted" style="--c:${ci(p)}">${title(p)}
+      <div class="trend head"><span>Stat</span><span>Last 10</span><span>Last ${all.games}</span><span></span></div>
+      ${rows.map(([label, k, suf]) => {
+        const a = last10[k], b = all[k];
+        const dir = a > b ? 'up' : a < b ? 'down' : 'flat';
+        return `<div class="trend"><span>${label}</span><b>${a}${suf}</b><span class="muted">${b}${suf}</span>
+          <span class="arrow ${dir}" aria-label="${dir === 'up' ? 'improving' : dir === 'down' ? 'dropping' : 'steady'}">${dir === 'up' ? '▲' : dir === 'down' ? '▼' : '–'}</span></div>`;
+      }).join('')}</div>`;
+  }).join('');
+}
+
+// 4. Games together: solo vs each duo vs the full trio.
+function renderTogether(data, ok, ci) {
+  const t = data.trio;
+  $('#trio-note').textContent = t ? `(Full trio: ${t.games} games · ${t.wins}W–${t.losses}L)` : '';
+  const colorOf = Object.fromEntries(ok.map((p) => [p.name, ci(p)]));
+  $('#together').innerHTML = ok.map((p) => `<div class="card tinted" style="--c:${ci(p)}">${title(p)}
+    <div class="tg head"><span>Played</span><span>Games</span><span>W–L</span><span>Win</span><span>K/D</span></div>
+    ${(p.stats.together || []).map((g) => {
+      const dot = g.kind === 'duo' ? colorOf[g.with] : g.kind === 'trio' ? 'var(--best)' : 'var(--muted)';
+      return g.games
+        ? `<div class="tg"><span class="who" style="--wc:${dot}"><i></i>${esc(g.label)}</span><span>${g.games}</span><span>${g.wins}–${g.losses}</span>
+            <b class="${g.winRate >= 50 ? 'rr-up' : 'rr-down'}">${g.winRate}%</b><span>${g.kd}</span></div>`
+        : `<div class="tg empty"><span class="who" style="--wc:${dot}"><i></i>${esc(g.label)}</span><span>0</span><span>—</span><span>—</span><span>—</span></div>`;
+    }).join('')}
+    <div class="muted" style="margin-top:8px;font-size:12px">ACS together vs solo: ${(p.stats.together || []).filter((g) => g.games).map((g) => `${esc(g.label.replace('Duo with ', 'w/ '))} ${g.acs}`).join(' · ')}</div>
+  </div>`).join('');
+}
+
+// 6. Rank history: elo line over recent ranked games, rank boundaries as gridlines.
+function rankChart(hist, c) {
+  const pts = hist.filter((h) => typeof h.elo === 'number');
+  if (pts.length < 2) return '<div class="muted">Not enough ranked games yet.</div>';
+  const W = 320, H = 130, L = 8, R = 8, T = 10, B = 10;
+  let lo = Math.floor(Math.min(...pts.map((h) => h.elo)) / 100) * 100;
+  let hi = Math.ceil(Math.max(...pts.map((h) => h.elo)) / 100) * 100;
+  if (hi - lo < 100) hi = lo + 100;
+  const x = (i) => L + (i / (pts.length - 1)) * (W - L - R);
+  const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const grid = [];
+  for (let v = lo; v <= hi; v += 100) {
+    const name = assets.tierNames[v / 100 + 3];
+    grid.push(`<line class="grid-line" x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}"/>`
+      + (name && v < hi ? `<text class="grid-label" x="2" y="${y(v) - 4}">${esc(name)}</text>` : ''));
+  }
+  const path = pts.map((h, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(h.elo).toFixed(1)}`).join(' ');
+  const dots = pts.map((h, i) => `<circle cx="${x(i)}" cy="${y(h.elo)}" r="4" fill="${c}" stroke="#0c1b1f" stroke-width="2"/>`).join('');
+  const hits = pts.map((h, i) => `<circle class="hit" cx="${x(i)}" cy="${y(h.elo)}" r="12" data-i="${i}" ${h.id ? `data-match="${esc(h.id)}"` : ''}/>`).join('');
+  return `<div class="chart-wrap" data-pts='${esc(JSON.stringify(pts.map((h, i) => ({ x: x(i) / W, y: y(h.elo) / H, ...h }))))}'>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="RR over the last ${pts.length} ranked games">
+      ${grid.join('')}<path d="${path}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}${hits}
+    </svg><div class="tip" hidden></div></div>`;
+}
+
+function renderRankHistory(ok, ci) {
+  $('#rankhist').innerHTML = ok.map((p) => {
+    const hist = (p.rankHistory || []).slice(-20);
+    const net = hist.reduce((a, h) => a + (h.change || 0), 0);
+    return `<div class="card tinted" style="--c:${ci(p)}">${title(p)}
+      ${rankChart(hist, ci(p))}
+      ${hist.length ? `<div class="rr-summary"><span class="muted">Last ${hist.length} ranked games</span>
+        <b class="${net >= 0 ? 'rr-up' : 'rr-down'}">${net >= 0 ? '+' : ''}${net} RR</b></div>
+      <details><summary>Show as table</summary><table class="rr-table"><tr><th>Date</th><th>Map</th><th>Rank</th><th>Change</th></tr>
+        ${[...hist].reverse().map((h) => `<tr><td>${fmtDate(h.date)}</td><td>${esc(h.map || '')}</td><td>${esc(h.tier || '')} ${h.rr ?? ''}</td>
+          <td class="${(h.change || 0) >= 0 ? 'rr-up' : 'rr-down'}">${(h.change || 0) >= 0 ? '+' : ''}${h.change ?? 0}</td></tr>`).join('')}
+      </table></details>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// Hover tooltip for the rank charts (event delegation; positions are stored as fractions of the chart box).
+document.addEventListener('mouseover', (e) => {
+  const hit = e.target.closest?.('.chart-wrap .hit');
+  if (!hit) return;
+  const wrap = hit.closest('.chart-wrap'), tip = wrap.querySelector('.tip');
+  const h = JSON.parse(wrap.dataset.pts)[hit.dataset.i];
+  const ch = h.change || 0;
+  tip.innerHTML = `<b>${esc(h.map || 'Match')}</b> · <span class="${ch >= 0 ? 'rr-up' : 'rr-down'}">${ch >= 0 ? '+' : ''}${ch} RR</span><br>
+    <span class="muted">${esc(h.tier || '')} ${h.rr ?? ''} RR · ${fmtDate(h.date)}</span>`;
+  tip.style.left = `${h.x * 100}%`; tip.style.top = `${h.y * wrap.offsetHeight}px`; tip.hidden = false;
+});
+document.addEventListener('mouseout', (e) => {
+  const hit = e.target.closest?.('.chart-wrap .hit');
+  if (hit) hit.closest('.chart-wrap').querySelector('.tip').hidden = true;
+});
+
+// 5. Records: best single games (click to see the scoreboard) and streaks.
+function renderRecords(data, ok, ci) {
+  $('#rec-note').textContent = `(Last ${data.window || 50} Matches)`;
+  const game = (label, r, unit = '') => r ? `<div class="rec" data-match="${esc(r.id)}" role="button" tabindex="0">
+    <div class="lbl">${label}</div><div class="val">${r.value}${unit}</div>
+    <div class="ctx">${esc(r.agent)} · ${esc(r.map)} · ${esc(r.kda)}</div></div>` : '';
+  const streak = (label, n, cls) => `<div class="rec"><div class="lbl">${label}</div><div class="val ${cls}">${n}</div><div class="ctx">games</div></div>`;
+  $('#records').innerHTML = ok.map((p) => {
+    const r = p.stats.records;
+    if (!r) return '';
+    const cur = r.current;
+    return `<div class="card tinted" style="--c:${ci(p)}">${title(p)}<div class="records">
+      ${game('Most kills', r.mostKills)}${game('Best ACS', r.bestAcs)}${game('Best K/D game', r.bestKd)}
+      <div class="rec"><div class="lbl">Current streak</div><div class="val ${cur.result === 'W' ? 'rr-up' : cur.result === 'L' ? 'rr-down' : ''}">${cur.length}${cur.result}</div>
+        <div class="ctx">${cur.result === 'W' ? 'wins' : cur.result === 'L' ? 'losses' : 'draws'} in a row</div></div>
+      ${streak('Longest win streak', r.longestWin, 'rr-up')}${streak('Longest loss streak', r.longestLoss, 'rr-down')}
+    </div></div>`;
+  }).join('');
+}
+
+// 8. Match popup with the full scoreboard.
+let trio = [], trioColor = {};
+async function openMatch(id) {
+  const modal = $('#modal'), box = $('#modal-box');
+  box.innerHTML = '<div class="muted">Loading scoreboard…</div>'; modal.hidden = false;
+  try {
+    const res = await fetch('/api/match/' + encodeURIComponent(id));
+    const m = await res.json();
+    if (m.error) throw new Error(m.error);
+    const key = (pl) => `${pl.name}#${pl.tag}`.toLowerCase();
+    // Show the trio's team first.
+    const teams = ['red', 'blue'].sort((a, b) => m.players.filter((pl) => pl.team === b && trio.includes(key(pl))).length
+      - m.players.filter((pl) => pl.team === a && trio.includes(key(pl))).length);
+    const table = (team) => {
+      const won = m.score[team], lost = m.score[team === 'red' ? 'blue' : 'red'];
+      return `<div class="team-title"><span>${team === teams[0] && m.players.some((pl) => pl.team === team && trio.includes(key(pl))) ? 'Your team' : 'Enemy team'}</span>
+        <span class="${won > lost ? 'rr-up' : won < lost ? 'rr-down' : ''}">${won}</span></div>
+        <div class="sb-wrap"><table class="sb"><tr><th>Player</th><th>K / D / A</th><th>ACS</th><th>ADR</th><th>HS%</th></tr>
+        ${m.players.filter((pl) => pl.team === team).map((pl) => {
+          const ours = trio.includes(key(pl)), icon = agentOf(pl.agent).icon, tier = assets.tiers[pl.tierId];
+          return `<tr class="${ours ? 'ours' : ''}" style="${ours ? `--c:${trioColor[key(pl)]}` : ''}">
+            <td><span class="pl">${icon ? `<img src="${esc(icon)}" alt="${esc(pl.agent)}" title="${esc(pl.agent)}">` : ''}
+              ${tier ? `<img class="tier" src="${esc(tier)}" alt="${esc(pl.tier)}" title="${esc(pl.tier)}">` : ''}
+              <span>${ours ? '<b>' : ''}${esc(pl.name)}${ours ? '</b>' : ''} <span class="muted">#${esc(pl.tag)}</span></span></span></td>
+            <td>${pl.kills}/${pl.deaths}/${pl.assists}</td><td><b>${pl.acs}</b></td><td>${pl.adr}</td><td>${pl.hsPct}%</td></tr>`;
+        }).join('')}</table></div>`;
+    };
+    box.innerHTML = `<div class="modal-head"><div><div class="title">${esc(m.map)} <span class="muted" style="font-size:18px">${m.score[teams[0]]}–${m.score[teams[1]]}</span></div>
+      <div class="muted">${m.date ? new Date(m.date).toLocaleString() : ''}</div></div><button id="modal-close">Close</button></div>
+      ${table(teams[0])}${table(teams[1])}`;
+  } catch (e) {
+    box.innerHTML = `<div class="modal-head"><div class="err">Couldn't load this match: ${esc(e.message)}</div><button id="modal-close">Close</button></div>`;
+  }
+}
+document.addEventListener('click', (e) => {
+  if (e.target.id === 'modal' || e.target.id === 'modal-close') { $('#modal').hidden = true; return; }
+  const el = e.target.closest?.('[data-match]');
+  if (el) openMatch(el.dataset.match);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') $('#modal').hidden = true;
+  if (e.key === 'Enter' && e.target.matches?.('[data-match]')) openMatch(e.target.dataset.match);
+});
 
 async function load(force) {
   $('#refresh').disabled = true;

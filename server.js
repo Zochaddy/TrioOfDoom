@@ -65,7 +65,7 @@ async function getRank(region, platform, name, tag) {
 function aggregate(matches) {
   const t = { matches: 0, wins: 0, losses: 0, draws: 0, kills: 0, deaths: 0, assists: 0,
     score: 0, rounds: 0, dmg: 0, head: 0, body: 0, leg: 0 };
-  const agents = {}, maps = {}, recent = [];
+  const agents = {}, maps = {}, recent = [], games = [];
 
   for (const m of matches) {
     const s = m.stats || {};
@@ -90,7 +90,11 @@ function aggregate(matches) {
     const mp = (maps[mapName] ||= { name: mapName, matches: 0, wins: 0 });
     mp.matches++; mp.wins += result === 'W';
 
-    if (recent.length < 10) recent.push({ result, map: mapName, agent, score: `${mine}-${theirs}`,
+    games.push({ id: m.meta?.id, result, map: mapName, agent, date: m.meta?.started_at, rounds,
+      kills: s.kills || 0, deaths: s.deaths || 0, assists: s.assists || 0, score: s.score || 0,
+      dmg: s.damage?.made || 0, head: s.shots?.head || 0, shots: (s.shots?.head || 0) + (s.shots?.body || 0) + (s.shots?.leg || 0) });
+
+    if (recent.length < 10) recent.push({ id: m.meta?.id, result, map: mapName, agent, score: `${mine}-${theirs}`,
       kda: `${s.kills || 0}/${s.deaths || 0}/${s.assists || 0}`, date: m.meta?.started_at });
   }
 
@@ -110,6 +114,51 @@ function aggregate(matches) {
     agents: Object.values(agents).sort((a, b) => b.matches - a.matches),
     maps: Object.values(maps).sort((a, b) => b.matches - a.matches),
     recent,
+    form: { last10: summarize(games.slice(0, 10)), all: summarize(games) },
+    records: records(games),
+    games, // used server-side for "games together"; stripped before sending
+  };
+}
+
+const round = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
+
+// Headline numbers for any subset of games.
+function summarize(list) {
+  const sum = (k) => list.reduce((a, g) => a + g[k], 0);
+  const rounds = sum('rounds'), shots = sum('shots'), n = list.length;
+  return {
+    games: n,
+    wins: list.filter((g) => g.result === 'W').length,
+    losses: list.filter((g) => g.result === 'L').length,
+    winRate: n ? round((list.filter((g) => g.result === 'W').length / n) * 100, 1) : 0,
+    kd: round(sum('kills') / Math.max(sum('deaths'), 1)),
+    acs: rounds ? Math.round(sum('score') / rounds) : 0,
+    adr: rounds ? Math.round(sum('dmg') / rounds) : 0,
+    hsPct: shots ? round((sum('head') / shots) * 100, 1) : 0,
+  };
+}
+
+// Best single games and streaks within the window (games are newest-first).
+function records(games) {
+  if (!games.length) return null;
+  const pick = (score) => games.reduce((best, g) => (score(g) > score(best) ? g : best));
+  const brief = (g, value) => ({ value, map: g.map, agent: g.agent, date: g.date, id: g.id, kda: `${g.kills}/${g.deaths}/${g.assists}` });
+  const acs = (g) => (g.rounds ? g.score / g.rounds : 0);
+  const kd = (g) => g.kills / Math.max(g.deaths, 1);
+  let longW = 0, longL = 0, run = 0, prev = null;
+  for (const g of [...games].reverse()) {
+    run = g.result === prev ? run + 1 : 1; prev = g.result;
+    if (g.result === 'W') longW = Math.max(longW, run);
+    if (g.result === 'L') longL = Math.max(longL, run);
+  }
+  let cur = 0;
+  while (cur < games.length && games[cur].result === games[0].result) cur++;
+  return {
+    mostKills: brief(pick((g) => g.kills), pick((g) => g.kills).kills),
+    bestAcs: brief(pick(acs), Math.round(acs(pick(acs)))),
+    bestKd: brief(pick(kd), round(kd(pick(kd)))),
+    longestWin: longW, longestLoss: longL,
+    current: { result: games[0].result, length: cur },
   };
 }
 
@@ -118,6 +167,31 @@ const windowSize = (cfg) => cfg.matchCount || 50;
 
 async function getMatches(cfg, name, tag) {
   return (await henrik(`/v1/stored-matches/${cfg.region}/${enc(name)}/${enc(tag)}?mode=competitive&size=${windowSize(cfg)}`)) || [];
+}
+
+// The next page of match IDs. Only used to spot shared games that fall just outside a friend's
+// window (e.g. if one of you plays more solo than the others). Failure is non-fatal.
+async function getOlderIds(cfg, name, tag) {
+  try {
+    const list = await henrik(`/v1/stored-matches/${cfg.region}/${enc(name)}/${enc(tag)}?mode=competitive&size=${windowSize(cfg)}&page=2`);
+    return (list || []).map((m) => m.meta?.id).filter(Boolean);
+  } catch { return []; }
+}
+
+// Recent ranked games with RR change, oldest first. Tries v2, falls back to v1. Failure is non-fatal.
+async function getRankHistory(cfg, name, tag) {
+  try {
+    const d = await henrik(`/v2/mmr-history/${cfg.region}/${cfg.platform || 'pc'}/${enc(name)}/${enc(tag)}`);
+    return (d?.history || []).map((h) => ({ id: h.match_id, date: h.date, tier: h.tier?.name, tierId: h.tier?.id,
+      rr: h.rr, change: h.last_change, elo: h.elo, map: h.map?.name })).reverse();
+  } catch {
+    try {
+      const d = await henrik(`/v1/mmr-history/${cfg.region}/${enc(name)}/${enc(tag)}`);
+      return (d || []).map((h) => ({ id: h.match_id, date: h.date_raw ? new Date(h.date_raw * 1000).toISOString() : h.date,
+        tier: h.currenttierpatched, tierId: h.currenttier, rr: h.ranking_in_tier, change: h.mmr_change_to_last_game,
+        elo: h.elo, map: h.map?.name })).reverse();
+    } catch { return []; }
+  }
 }
 
 // Convert a full v4 match into the same shape as a stored match, from this player's point of view.
@@ -165,17 +239,50 @@ async function getPlayer(cfg, { name, tag }) {
     const rank = await getRank(cfg.region, cfg.platform || 'pc', name, tag);
     const latest = await getLatest(cfg, name, tag, account);
     const stored = await getMatches(cfg, name, tag);
-    const { all: matches, added } = mergeMatches(stored, latest);
+    const { all: matches } = mergeMatches(stored, latest);
+    const olderIds = await getOlderIds(cfg, name, tag);
+    const rankHistory = await getRankHistory(cfg, name, tag);
     return {
       name: account?.name || name, tag: account?.tag || tag,
       level: account?.account_level ?? null,
       card: account?.card?.small || null,
       banner: account?.card?.wide || null,
-      rank, matches, latestFetched: latest.length, latestAdded: added,
+      rank, matches, olderIds, rankHistory,
     };
   } catch (err) {
     return { name, tag, error: err.message };
   }
+}
+
+// For each player, split their games by which friends were also in them (matched by game ID).
+function addTogether(players) {
+  const ok = players.filter((p) => !p.error);
+  for (const p of ok) {
+    const others = ok.filter((o) => o !== p);
+    const groups = { solo: [], trio: [] };
+    for (const o of others) groups[o.name] = [];
+    for (const g of p.stats.games) {
+      const with_ = others.filter((o) => o.ids.has(g.id));
+      if (with_.length === 0) groups.solo.push(g);
+      else if (with_.length === others.length && others.length > 1) groups.trio.push(g);
+      else for (const o of with_) groups[o.name].push(g);
+    }
+    p.stats.together = [
+      { label: 'Solo', kind: 'solo', ...summarize(groups.solo) },
+      ...others.map((o) => ({ label: `Duo with ${o.name}`, kind: 'duo', with: o.name, ...summarize(groups[o.name]) })),
+      ...(others.length > 1 ? [{ label: 'Full trio', kind: 'trio', ...summarize(groups.trio) }] : []),
+    ];
+  }
+}
+
+// Games all three played together, counted once.
+function trioSummary(players) {
+  const ok = players.filter((p) => !p.error);
+  if (ok.length < 3) return null;
+  const [first, ...rest] = ok;
+  const shared = first.stats.games.filter((g) => rest.every((o) => o.ids.has(g.id)));
+  return { games: shared.length, wins: shared.filter((g) => g.result === 'W').length,
+    losses: shared.filter((g) => g.result === 'L').length };
 }
 
 let cache = { at: 0, data: null };
@@ -189,16 +296,52 @@ async function getAll(force) {
   const raw = [];
   for (const p of cfg.players) raw.push(await getPlayer(cfg, p)); // sequential = gentle on rate limits
 
-  // If a player fails this time (e.g. rate limit) but loaded before, keep their last good stats.
-  const prev = Object.fromEntries((cache.data?.players || []).filter((p) => !p.error).map((p) => [`${p.name}#${p.tag}`.toLowerCase(), p]));
-  const players = raw.map(({ matches, latestFetched, latestAdded, ...p }) => p.error
-    ? (prev[`${p.name}#${p.tag}`.toLowerCase()] ? { ...prev[`${p.name}#${p.tag}`.toLowerCase()], stale: true } : p)
-    : {
-    ...p, stats: aggregate(matches.slice(0, windowSize(cfg))),
-    debug: { stored: matches.length - latestAdded, latestFetched, latestAdded },
+  const windowN = windowSize(cfg);
+  const built = raw.map(({ matches, olderIds, ...p }) => p.error ? p : {
+    ...p, stats: aggregate(matches.slice(0, windowN)),
+    ids: new Set([...matches.map((m) => m.meta?.id), ...olderIds].filter(Boolean)),
   });
-  cache = { at: Date.now(), data: { updatedAt: new Date().toISOString(), window: windowSize(cfg), players } };
+  addTogether(built);
+
+  // If a player fails this time (e.g. rate limit) but loaded before, keep their last good stats.
+  const key = (p) => `${p.name}#${p.tag}`.toLowerCase();
+  const prev = Object.fromEntries((cache.data?.players || []).filter((p) => !p.error).map((p) => [key(p), p]));
+  const players = built.map(({ ids, ...p }) => {
+    if (p.error) return prev[key(p)] ? { ...prev[key(p)], stale: true } : p;
+    const { games, ...stats } = p.stats;
+    return { ...p, stats };
+  });
+  cache = { at: Date.now(), data: { updatedAt: new Date().toISOString(), window: windowN, trio: trioSummary(built), players } };
   return cache.data;
+}
+
+// Full scoreboard for one match (for the popup). Matches never change, so cache them;
+// cap uncached lookups so visitors clicking around can't burn the API rate limit.
+const matchCache = new Map();
+let lookups = [];
+async function getMatchDetail(id) {
+  if (matchCache.has(id)) return matchCache.get(id);
+  lookups = lookups.filter((t) => Date.now() - t < 60_000);
+  if (lookups.length >= 8) throw Object.assign(new Error('Too many match lookups right now, try again in a minute.'), { status: 429 });
+  lookups.push(Date.now());
+  const cfg = loadConfig();
+  const m = await henrik(`/v4/match/${cfg.region}/${enc(id)}`);
+  const won = (team) => (m.teams || []).find((t) => String(t.team_id).toLowerCase() === team)?.rounds?.won ?? 0;
+  const rounds = won('red') + won('blue') || 1;
+  const detail = {
+    id, map: m.metadata?.map?.name, date: m.metadata?.started_at,
+    score: { red: won('red'), blue: won('blue') },
+    players: (m.players || []).map((pl) => {
+      const st = pl.stats || {}, shots = (st.headshots || 0) + (st.bodyshots || 0) + (st.legshots || 0);
+      return { name: pl.name, tag: pl.tag, team: String(pl.team_id).toLowerCase(), agent: pl.agent?.name,
+        tierId: pl.tier?.id, tier: pl.tier?.name, kills: st.kills, deaths: st.deaths, assists: st.assists,
+        acs: Math.round((st.score || 0) / rounds), adr: Math.round((st.damage?.dealt || 0) / rounds),
+        hsPct: shots ? Math.round(((st.headshots || 0) / shots) * 100) : 0 };
+    }).sort((a, b) => b.acs - a.acs),
+  };
+  if (matchCache.size > 300) matchCache.delete(matchCache.keys().next().value);
+  matchCache.set(id, detail);
+  return detail;
 }
 
 const MIME = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
@@ -212,6 +355,18 @@ http.createServer(async (req, res) => {
       res.end(JSON.stringify(data));
     } catch (e) {
       res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: e.message }));
+    }
+    return;
+  }
+  const mm = url.pathname.match(/^\/api\/match\/([0-9a-f-]{36})$/i);
+  if (mm) {
+    try {
+      const data = await getMatchDetail(mm[1]);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(data));
+    } catch (e) {
+      res.writeHead(e.status || 502, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: e.message }));
     }
     return;
