@@ -105,19 +105,34 @@ function aggregate(matches) {
   };
 }
 
+const seasonOf = (m) => m?.meta?.season?.short || m?.meta?.season?.id || null;
+const PAGE_SIZE = 50;
+
+// Fetch competitive history. In "act" scope, keep paging until we've passed the
+// newest match's act (capped by maxPages to respect the free-tier rate limit).
+async function getMatches(cfg, name, tag) {
+  const base = `/v1/stored-matches/${cfg.region}/${enc(name)}/${enc(tag)}?mode=competitive`;
+  if (cfg.scope !== 'act') return (await henrik(`${base}&size=${cfg.matchCount || 50}`)) || [];
+  const all = [];
+  for (let page = 1; page <= (cfg.maxPages || 5); page++) {
+    const batch = (await henrik(`${base}&size=${PAGE_SIZE}&page=${page}`)) || [];
+    all.push(...batch);
+    const newest = seasonOf(all[0]);
+    if (batch.length < PAGE_SIZE || !newest || batch.some((m) => seasonOf(m) !== newest)) break;
+  }
+  return all;
+}
+
 async function getPlayer(cfg, { name, tag }) {
-  const region = cfg.region, platform = cfg.platform || 'pc';
   try {
     const account = await henrik(`/v1/account/${enc(name)}/${enc(tag)}`);
-    const [rank, matches] = await Promise.all([
-      getRank(region, platform, name, tag),
-      henrik(`/v1/stored-matches/${region}/${enc(name)}/${enc(tag)}?mode=competitive&size=${cfg.matchCount || 50}`),
-    ]);
+    const rank = await getRank(cfg.region, cfg.platform || 'pc', name, tag);
+    const matches = await getMatches(cfg, name, tag);
     return {
       name: account?.name || name, tag: account?.tag || tag,
       level: account?.account_level ?? null,
       card: account?.card?.small || null,
-      rank, stats: aggregate(matches || []),
+      rank, matches,
     };
   } catch (err) {
     return { name, tag, error: err.message };
@@ -131,9 +146,22 @@ async function getAll(force) {
   const age = Date.now() - cache.at;
   // Forced refreshes are throttled to once a minute so a public URL can't burn the API rate limit.
   if (cache.data && (force ? age < 60_000 : age < ttl)) return cache.data;
-  const players = [];
-  for (const p of cfg.players) players.push(await getPlayer(cfg, p)); // sequential = gentle on rate limits
-  cache = { at: Date.now(), data: { updatedAt: new Date().toISOString(), players } };
+
+  const raw = [];
+  for (const p of cfg.players) raw.push(await getPlayer(cfg, p)); // sequential = gentle on rate limits
+
+  // The current act is the act of the most recent match played by anyone in the squad.
+  let act = null;
+  if (cfg.scope === 'act') {
+    const newest = raw.flatMap((p) => p.matches?.slice(0, 1) || [])
+      .sort((a, b) => new Date(b.meta?.started_at) - new Date(a.meta?.started_at))[0];
+    act = seasonOf(newest);
+  }
+
+  const players = raw.map(({ matches, ...p }) => p.error ? p : {
+    ...p, stats: aggregate(act ? matches.filter((m) => seasonOf(m) === act) : matches),
+  });
+  cache = { at: Date.now(), data: { updatedAt: new Date().toISOString(), scope: act ? 'act' : 'recent', act, players } };
   return cache.data;
 }
 

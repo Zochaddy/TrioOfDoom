@@ -51,7 +51,7 @@
 </head>
 <body>
 <header>
-  <h1>Squad Stats <span class="muted">· competitive</span></h1>
+  <h1>Squad Stats <span id="scope" class="muted">· competitive</span></h1>
   <div><span id="updated" class="muted"></span> <button id="refresh">Refresh</button></div>
 </header>
 <main>
@@ -90,6 +90,8 @@ const METRICS = [
 function render(data) {
   const ps = data.players;
   const ok = ps.filter((p) => !p.error && p.stats.matches);
+  const actName = (a) => { const m = /^e(\d+)a(\d+)$/i.exec(a || ''); return m ? `Episode ${m[1]} Act ${m[2]}` : a; };
+  $('#scope').textContent = '· competitive · ' + (data.scope === 'act' ? 'current act (' + actName(data.act) + ')' : 'recent matches');
   $('#updated').textContent = 'Updated ' + new Date(data.updatedAt).toLocaleTimeString();
 
   $('#players').innerHTML = ps.map((p, i) => {
