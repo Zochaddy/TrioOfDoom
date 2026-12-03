@@ -113,21 +113,11 @@ function aggregate(matches) {
   };
 }
 
-const seasonOf = (m) => m?.meta?.season?.short || m?.meta?.season?.id || null;
-const PAGE_SIZE = 50;
+// Rolling window: each player's most recent N competitive matches (default 50).
+const windowSize = (cfg) => cfg.matchCount || 50;
 
-// Fetch competitive history, paging until we've passed the newest match's act
-// (capped by maxPages to respect the free-tier rate limit).
 async function getMatches(cfg, name, tag) {
-  const base = `/v1/stored-matches/${cfg.region}/${enc(name)}/${enc(tag)}?mode=competitive`;
-  const all = [];
-  for (let page = 1; page <= (cfg.maxPages || 5); page++) {
-    const batch = (await henrik(`${base}&size=${PAGE_SIZE}&page=${page}`)) || [];
-    all.push(...batch);
-    const newest = seasonOf(all[0]);
-    if (batch.length < PAGE_SIZE || !newest || batch.some((m) => seasonOf(m) !== newest)) break;
-  }
-  return all;
+  return (await henrik(`/v1/stored-matches/${cfg.region}/${enc(name)}/${enc(tag)}?mode=competitive&size=${windowSize(cfg)}`)) || [];
 }
 
 // Convert a full v4 match into the same shape as a stored match, from this player's point of view.
@@ -199,29 +189,15 @@ async function getAll(force) {
   const raw = [];
   for (const p of cfg.players) raw.push(await getPlayer(cfg, p)); // sequential = gentle on rate limits
 
-  // The current act is the act of the most recent match played by anyone in the squad.
-  // Decide the act from stored matches only, so an oddly-labelled v4 match can't hijack it.
-  const newest = raw.flatMap((p) => p.matches?.filter((m) => m.source !== 'v4').slice(0, 1) || [])
-    .sort((a, b) => new Date(b.meta?.started_at) - new Date(a.meta?.started_at))[0];
-  const act = seasonOf(newest);
-
   // If a player fails this time (e.g. rate limit) but loaded before, keep their last good stats.
   const prev = Object.fromEntries((cache.data?.players || []).filter((p) => !p.error).map((p) => [`${p.name}#${p.tag}`.toLowerCase(), p]));
   const players = raw.map(({ matches, latestFetched, latestAdded, ...p }) => p.error
     ? (prev[`${p.name}#${p.tag}`.toLowerCase()] ? { ...prev[`${p.name}#${p.tag}`.toLowerCase()], stale: true } : p)
     : {
-    ...p, stats: aggregate(matches.filter((m) => seasonOf(m) === act)),
-    // Diagnostics: what the API returned, so gaps vs other trackers can be traced.
-    debug: {
-      fetched: matches.length, latestFetched, latestAdded,
-      latestSeasons: [...new Set(matches.filter((m) => m.source === 'v4').map(seasonOf))],
-      seasons: matches.reduce((acc, m) => { const k = seasonOf(m) ?? 'none'; acc[k] = (acc[k] || 0) + 1; return acc; }, {}),
-      newest: matches[0]?.meta?.started_at ?? null,
-      oldest: matches.at(-1)?.meta?.started_at ?? null,
-      oldestInAct: matches.filter((m) => seasonOf(m) === act).at(-1)?.meta?.started_at ?? null,
-    },
+    ...p, stats: aggregate(matches.slice(0, windowSize(cfg))),
+    debug: { stored: matches.length - latestAdded, latestFetched, latestAdded },
   });
-  cache = { at: Date.now(), data: { updatedAt: new Date().toISOString(), act, players } };
+  cache = { at: Date.now(), data: { updatedAt: new Date().toISOString(), window: windowSize(cfg), players } };
   return cache.data;
 }
 

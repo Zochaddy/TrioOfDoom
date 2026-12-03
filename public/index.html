@@ -35,6 +35,7 @@
     margin: 0; font: 700 clamp(30px, 5vw, 52px)/1 Oswald, sans-serif; text-transform: uppercase; letter-spacing: 1px;
     text-shadow: 0 4px 24px rgba(0,0,0,.6);
   }
+  .note { margin-top: 6px; color: var(--muted); font-size: 13px; max-width: 560px; }
   .sub { margin-top: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; font-size: 12px; font-weight: 700; }
   h2 {
     font: 700 18px Oswald, sans-serif; text-transform: uppercase; letter-spacing: 2px;
@@ -136,6 +137,7 @@
   <div>
     <h1>Trio Of Doom and Despair</h1>
     <div class="sub" id="scope">Competitive</div>
+    <div class="note" id="note"></div>
   </div>
   <div><span id="updated" class="muted"></span> <button id="refresh">Refresh</button></div>
 </header>
@@ -204,7 +206,7 @@ function playerCard(p, i) {
     <div class="player-body">
       <div class="player-head">${p.card ? `<img class="avatar" src="${esc(p.card)}" alt="">` : ''}
         <div><div class="name">${esc(p.name)} <span>#${esc(p.tag)}</span></div>
-        <div class="muted">Level ${p.level ?? '?'}${r.peak ? ' · Peak ' + esc(r.peak) : ''}</div></div></div>
+        <div class="muted">Level ${p.level ?? '?'}${r.peak ? ' · Peak ' + esc(r.peak) : ''} · ${s.matches} games</div></div></div>
       <div class="rank-row">${rankIcon ? img(rankIcon, r.current) : ''}
         <div style="flex:1"><div class="rank-name">${esc(r.current)}</div>
           <div class="muted">${r.rr != null ? r.rr + ' RR' : ''}
@@ -220,9 +222,9 @@ function render(data) {
   const ps = data.players;
   const ok = ps.filter((p) => !p.error && p.stats.matches);
   const ci = (p) => color(ps.indexOf(p));
-  const actName = (a) => { const m = /^e(\d+)a(\d+)$/i.exec(a || ''); if (!m) return a;
-    const ep = +m[1]; return ep >= 10 ? `V${ep + 15} Act ${m[2]}` : `Episode ${ep} Act ${m[2]}`; };
-  $('#scope').textContent = 'Competitive · ' + (data.act ? actName(data.act) : 'current act');
+  const n = data.window || 50;
+  $('#scope').textContent = `Competitive · Last ${n} matches (rolling)`;
+  $('#note').textContent = `Every stat below is from each player's ${n} most recent competitive matches. As new games are played, the oldest ones drop off.`;
   $('#updated').textContent = 'Updated ' + new Date(data.updatedAt).toLocaleTimeString();
 
   $('#players').innerHTML = ps.map(playerCard).join('');

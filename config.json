@@ -1,7 +1,7 @@
 {
   "region": "na",
   "platform": "pc",
-  "maxPages": 5,
+  "matchCount": 50,
   "cacheMinutes": 5,
   "players": [
     {
