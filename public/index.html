@@ -407,9 +407,11 @@ function renderTogether(data, ok, ci) {
 
 // 6. Rank history: elo line over recent ranked games, rank boundaries as gridlines.
 function rankChart(hist, c) {
-  const pts = hist.filter((h) => typeof h.elo === 'number');
-  if (pts.length < 2) return '<div class="muted">Not enough ranked games yet.</div>';
-  const W = 320, H = 130, L = 8, R = 8, T = 10, B = 10;
+  const games = hist.filter((h) => typeof h.elo === 'number');
+  if (games.length < 2) return '<div class="muted">Not enough ranked games yet.</div>';
+  // Start point = rating before the first game, so the line shows every game's change.
+  const pts = [{ elo: games[0].elo - (games[0].change || 0), start: true }, ...games];
+  const W = 320, H = 130, L = 78, R = 8, T = 8, B = 8;
   let lo = Math.floor(Math.min(...pts.map((h) => h.elo)) / 100) * 100;
   let hi = Math.ceil(Math.max(...pts.map((h) => h.elo)) / 100) * 100;
   if (hi - lo < 100) hi = lo + 100;
@@ -417,15 +419,16 @@ function rankChart(hist, c) {
   const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const grid = [];
   for (let v = lo; v <= hi; v += 100) {
+    grid.push(`<line class="grid-line" x1="${L - 6}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/>`);
+    // Label each rank band in the left gutter, centred in the band.
     const name = assets.tierNames[v / 100 + 3];
-    grid.push(`<line class="grid-line" x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}"/>`
-      + (name && v < hi ? `<text class="grid-label" x="2" y="${y(v) - 4}">${esc(name)}</text>` : ''));
+    if (v < hi && name) grid.push(`<text class="grid-label" x="0" y="${(y(v) + y(v + 100)) / 2 + 3}">${esc(name)}</text>`);
   }
   const path = pts.map((h, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(h.elo).toFixed(1)}`).join(' ');
-  const dots = pts.map((h, i) => `<circle cx="${x(i)}" cy="${y(h.elo)}" r="4" fill="${c}" stroke="#0c1b1f" stroke-width="2"/>`).join('');
-  const hits = pts.map((h, i) => `<circle class="hit" cx="${x(i)}" cy="${y(h.elo)}" r="12" data-i="${i}" ${h.id ? `data-match="${esc(h.id)}"` : ''}/>`).join('');
+  const dots = pts.map((h, i) => h.start ? '' : `<circle cx="${x(i)}" cy="${y(h.elo)}" r="4" fill="${c}" stroke="#0c1b1f" stroke-width="2"/>`).join('');
+  const hits = pts.map((h, i) => h.start ? '' : `<circle class="hit" cx="${x(i)}" cy="${y(h.elo)}" r="12" data-i="${i}" ${h.id ? `data-match="${esc(h.id)}"` : ''}/>`).join('');
   return `<div class="chart-wrap" data-pts='${esc(JSON.stringify(pts.map((h, i) => ({ x: x(i) / W, y: y(h.elo) / H, ...h }))))}'>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="RR over the last ${pts.length} ranked games">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="RR over the last ${games.length} ranked games">
       ${grid.join('')}<path d="${path}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}${hits}
     </svg><div class="tip" hidden></div></div>`;
 }

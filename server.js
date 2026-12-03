@@ -279,8 +279,11 @@ function addTogether(players) {
 function trioSummary(players) {
   const ok = players.filter((p) => !p.error);
   if (ok.length < 3) return null;
-  const [first, ...rest] = ok;
-  const shared = first.stats.games.filter((g) => rest.every((o) => o.ids.has(g.id)));
+  // Union across everyone's window, so the total doesn't depend on whose history reaches back furthest.
+  const byId = new Map();
+  for (const p of ok) for (const g of p.stats.games)
+    if (g.id && !byId.has(g.id) && ok.every((o) => o.ids.has(g.id))) byId.set(g.id, g);
+  const shared = [...byId.values()];
   return { games: shared.length, wins: shared.filter((g) => g.result === 'W').length,
     losses: shared.filter((g) => g.result === 'L').length };
 }
