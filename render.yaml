@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: squad-stats
+    name: trio-of-doom-and-despair
     runtime: node
     plan: free
     buildCommand: "true"
