@@ -142,11 +142,11 @@
   .arrow.up { color: var(--win); } .arrow.down { color: var(--loss); } .arrow.flat { color: var(--muted); }
 
   /* Games together */
-  .tg { display: grid; grid-template-columns: 1fr 46px 64px 64px 46px; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .tg { display: grid; grid-template-columns: minmax(0, 1fr) 40px 52px 56px 38px; gap: 8px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
   .tg:last-child { border: 0; }
   .tg.head { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; padding-top: 0; }
   .tg > :not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
-  .tg .who { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .tg .who { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tg .who i { width: 8px; height: 8px; border-radius: 50%; background: var(--wc, var(--muted)); flex: none; }
   .tg.empty { color: var(--muted); }
 
@@ -396,10 +396,11 @@ function renderTogether(data, ok, ci) {
     <div class="tg head"><span>Played</span><span>Games</span><span>W–L</span><span>Win</span><span>K/D</span></div>
     ${(p.stats.together || []).map((g) => {
       const dot = g.kind === 'duo' ? colorOf[g.with] : g.kind === 'trio' ? 'var(--best)' : 'var(--muted)';
+      const label = g.label.replace('Duo with ', 'w/ ');
       return g.games
-        ? `<div class="tg"><span class="who" style="--wc:${dot}"><i></i>${esc(g.label)}</span><span>${g.games}</span><span>${g.wins}–${g.losses}</span>
+        ? `<div class="tg"><span class="who" style="--wc:${dot}" title="${esc(g.label)}"><i></i>${esc(label)}</span><span>${g.games}</span><span>${g.wins}–${g.losses}</span>
             <b class="${g.winRate >= 50 ? 'rr-up' : 'rr-down'}">${g.winRate}%</b><span>${g.kd}</span></div>`
-        : `<div class="tg empty"><span class="who" style="--wc:${dot}"><i></i>${esc(g.label)}</span><span>0</span><span>—</span><span>—</span><span>—</span></div>`;
+        : `<div class="tg empty"><span class="who" style="--wc:${dot}" title="${esc(g.label)}"><i></i>${esc(label)}</span><span>0</span><span>—</span><span>—</span><span>—</span></div>`;
     }).join('')}
     <div class="muted" style="margin-top:8px;font-size:12px">ACS together vs solo: ${(p.stats.together || []).filter((g) => g.games).map((g) => `${esc(g.label.replace('Duo with ', 'w/ '))} ${g.acs}`).join(' · ')}</div>
   </div>`).join('');
