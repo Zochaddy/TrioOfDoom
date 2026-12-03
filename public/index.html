@@ -4,62 +4,149 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trio Of Doom and Despair</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e8eaf0; --muted: #8a90a0;
-    --win: #3ecf8e; --loss: #f0616d; --best: #f5c451;
-    --p0: #5b9cff; --p1: #c77dff; --p2: #ff9f5b;
+    --text: #eef4f3; --muted: #9fb3b1; --line: rgba(255,255,255,.09);
+    --panel: rgba(10, 22, 26, .72); --panel-2: rgba(255,255,255,.04);
+    --win: #3ee0a8; --loss: #ff5d6c; --best: #ffd166;
+    --p0: #36d6c8; --p1: #ff7a5c; --p2: #b58cff;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--text); }
-  header { display: flex; align-items: center; justify-content: space-between; padding: 20px 28px; border-bottom: 1px solid var(--line); }
-  h1 { margin: 0; font-size: 20px; letter-spacing: .5px; }
-  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 32px 0 12px; }
-  main { max-width: 1100px; margin: 0 auto; padding: 0 24px 60px; }
-  button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
-  button:hover { border-color: var(--muted); }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font: 15px/1.45 Inter, system-ui, -apple-system, sans-serif;
+    background: #071417;
+  }
+  /* Breeze splash behind everything, darkened so text stays readable */
+  #bg {
+    position: fixed; inset: 0; z-index: -1;
+    background:
+      linear-gradient(180deg, rgba(4,16,20,.55) 0%, rgba(4,16,20,.85) 45%, rgba(4,14,18,.97) 100%),
+      var(--bg-img, none) center / cover no-repeat;
+  }
+  header {
+    max-width: 1140px; margin: 0 auto; padding: 48px 24px 28px;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  h1 {
+    margin: 0; font: 700 clamp(30px, 5vw, 52px)/1 Oswald, sans-serif; text-transform: uppercase; letter-spacing: 1px;
+    text-shadow: 0 4px 24px rgba(0,0,0,.6);
+  }
+  h1 em { font-style: normal; color: var(--p0); }
+  .sub { margin-top: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; font-size: 12px; font-weight: 700; }
+  h2 {
+    font: 700 18px Oswald, sans-serif; text-transform: uppercase; letter-spacing: 2px;
+    margin: 44px 0 14px; display: flex; align-items: center; gap: 12px;
+  }
+  h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+  main { max-width: 1140px; margin: 0 auto; padding: 0 24px 80px; }
+  button {
+    background: rgba(255,255,255,.08); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 9px 16px; cursor: pointer; font: 700 12px Inter, sans-serif; text-transform: uppercase; letter-spacing: 1px;
+  }
+  button:hover:not(:disabled) { background: rgba(255,255,255,.16); }
+  button:disabled { opacity: .5; cursor: default; }
   .muted { color: var(--muted); font-size: 13px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
-  .player { border-top: 3px solid var(--c); }
-  .player-head { display: flex; gap: 12px; align-items: center; }
-  .player-head img { width: 48px; height: 48px; border-radius: 8px; }
-  .name { font-weight: 700; font-size: 17px; }
-  .name span { color: var(--muted); font-weight: 400; }
-  .rank { margin-top: 14px; font-size: 22px; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  .tinted { border-top: 3px solid var(--c); }
+  .col-title { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font: 700 18px Oswald, sans-serif; text-transform: uppercase; letter-spacing: 1px; }
+  .col-title .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 12px var(--c); }
+
+  /* Player cards */
+  .player { padding: 0; overflow: hidden; }
+  .banner { height: 84px; background: var(--banner, none) center / cover, linear-gradient(120deg, var(--c), transparent); position: relative; }
+  .banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, rgba(10,22,26,.95)); }
+  .player-body { padding: 0 18px 18px; margin-top: -34px; position: relative; }
+  .player-head { display: flex; gap: 12px; align-items: flex-end; }
+  .player-head .avatar { width: 64px; height: 64px; border-radius: 10px; border: 2px solid var(--c); background: #0b1b1f; object-fit: cover; }
+  .name { font: 700 22px Oswald, sans-serif; letter-spacing: .5px; }
+  .name span { color: var(--muted); font: 500 14px Inter, sans-serif; }
+  .rank-row { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 12px; background: var(--panel-2); border-radius: 10px; }
+  .rank-row img { width: 56px; height: 56px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
+  .rank-name { font: 700 20px Oswald, sans-serif; text-transform: uppercase; }
   .rr-up { color: var(--win); } .rr-down { color: var(--loss); }
+  .rr-track { height: 5px; background: rgba(255,255,255,.1); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .rr-track i { display: block; height: 100%; background: var(--c); }
   .mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; text-align: center; }
-  .mini b { display: block; font-size: 18px; }
+  .mini > div { background: var(--panel-2); border-radius: 8px; padding: 8px 4px; }
+  .mini b { display: block; font: 700 20px Oswald, sans-serif; }
+  .mini span { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .form { display: flex; gap: 4px; margin-top: 14px; }
+  .form .pill { flex: 1; }
   .err { color: var(--loss); font-size: 13px; margin-top: 10px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--line); }
-  th:first-child, td:first-child { text-align: left; }
-  th { color: var(--muted); font-weight: 500; font-size: 13px; }
-  td.best { color: var(--best); font-weight: 700; }
-  td.best::after { content: " ★"; font-size: 11px; }
-  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
-  .bar > i { display: block; height: 100%; background: var(--c); }
-  .list-row { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-  .list-row:last-child { border: 0; }
-  .pill { display: inline-block; width: 22px; text-align: center; border-radius: 4px; font-weight: 700; font-size: 12px; }
-  .W { background: color-mix(in srgb, var(--win) 25%, transparent); color: var(--win); }
-  .L { background: color-mix(in srgb, var(--loss) 25%, transparent); color: var(--loss); }
-  .D { background: var(--line); color: var(--muted); }
-  .form { display: flex; gap: 4px; margin-top: 12px; }
-  #status { text-align: center; padding: 60px 0; color: var(--muted); }
+
+  /* Head to head */
+  .leads { margin-left: auto; font: 700 12px Inter, sans-serif; color: var(--best); letter-spacing: 1px; }
+  .stat { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .stat:last-child { border: 0; }
+  .stat-top { display: flex; justify-content: space-between; font-size: 14px; }
+  .stat-top b { font-variant-numeric: tabular-nums; }
+  .stat.best .stat-top b { color: var(--best); }
+  .stat.best .stat-top b::after { content: " ★"; font-size: 11px; }
+  .bar { height: 5px; background: rgba(255,255,255,.08); border-radius: 3px; overflow: hidden; margin-top: 5px; }
+  .bar > i { display: block; height: 100%; background: var(--c); border-radius: 3px; }
+
+  /* Agents */
+  .agent { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .agent:last-child { border: 0; }
+  .agent > img { width: 48px; height: 48px; border-radius: 8px; background: linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,.02)); }
+  .agent-main { flex: 1; min-width: 0; }
+  .agent-name { font-weight: 700; }
+  .role { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+  .role img { width: 13px; height: 13px; opacity: .8; }
+  .agent-stats { text-align: right; font-size: 13px; }
+  .agent-stats b { font-size: 15px; }
+  .roles { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 4px 0 6px; }
+  .roles i { display: block; height: 100%; }
+  .role-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+  .role-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; background: var(--rc); }
+
+  /* Maps */
+  .map {
+    position: relative; display: flex; align-items: center; justify-content: space-between;
+    height: 46px; padding: 0 14px; margin-bottom: 6px; border-radius: 8px; overflow: hidden;
+    background: linear-gradient(90deg, rgba(8,18,22,.92) 35%, rgba(8,18,22,.4)), var(--map, #12262b) center / cover;
+  }
+  .map b { font: 700 16px Oswald, sans-serif; text-transform: uppercase; letter-spacing: 1px; }
+  .map .wr { font-weight: 700; }
+  .map .wr.good { color: var(--win); } .map .wr.bad { color: var(--loss); }
+  .map .fill { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--c); }
+
+  /* Recent */
+  .match { display: flex; align-items: center; gap: 10px; padding: 7px 8px; margin-bottom: 4px; border-radius: 6px; background: var(--panel-2); border-left: 3px solid var(--rc); font-size: 14px; }
+  .match img { width: 30px; height: 30px; border-radius: 6px; }
+  .match .mid { flex: 1; min-width: 0; }
+  .match .kda { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .pill { display: inline-block; min-width: 22px; text-align: center; border-radius: 4px; font-weight: 700; font-size: 12px; padding: 2px 0; }
+  .W { background: rgba(62,224,168,.18); color: var(--win); }
+  .L { background: rgba(255,93,108,.18); color: var(--loss); }
+  .D { background: rgba(255,255,255,.1); color: var(--muted); }
+  #status { text-align: center; padding: 80px 0; color: var(--muted); }
 </style>
 </head>
 <body>
+<div id="bg"></div>
 <header>
-  <h1>Trio Of Doom and Despair <span id="scope" class="muted">· competitive</span></h1>
+  <div>
+    <h1>Trio Of <em>Doom</em> and Despair</h1>
+    <div class="sub" id="scope">Competitive</div>
+  </div>
   <div><span id="updated" class="muted"></span> <button id="refresh">Refresh</button></div>
 </header>
 <main>
-  <div id="status">Loading stats…</div>
+  <div id="status">Loading stats… (if the site was asleep this can take up to a minute)</div>
   <div id="app" hidden>
-    <div id="players" class="grid" style="margin-top:24px"></div>
+    <div id="players" class="grid"></div>
     <h2>Head to head</h2>
-    <div class="card" style="padding:0;overflow-x:auto"><table id="compare"></table></div>
+    <div id="compare" class="grid"></div>
     <h2>Top agents</h2>
     <div id="agents" class="grid"></div>
     <h2>Maps</h2>
@@ -72,10 +159,11 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const color = (i) => `var(--p${i % 3})`;
+const BG_MAP = 'Breeze';
+const ROLE_COLORS = { Duelist: '#ff5d6c', Initiator: '#ffd166', Controller: '#36d6c8', Sentinel: '#7aa7ff' };
 
 // [label, key, higherIsBetter, suffix]
 const METRICS = [
-  ['Matches', 'matches', null, ''],
   ['Win rate', 'winRate', true, '%'],
   ['K/D', 'kd', true, ''],
   ['KDA', 'kda', true, ''],
@@ -85,60 +173,118 @@ const METRICS = [
   ['Kills / game', 'avgKills', true, ''],
   ['Deaths / game', 'avgDeaths', false, ''],
   ['Assists / game', 'avgAssists', true, ''],
+  ['Games played', 'matches', null, ''],
 ];
+
+// Game art (agent icons, roles, map images, rank icons) from the community valorant-api.com.
+// If it's unreachable the page still works, just without images.
+const assets = { agents: {}, maps: {}, tiers: {} };
+const assetsReady = (async () => {
+  const get = (u) => fetch(u).then((r) => r.json()).then((j) => j.data).catch(() => []);
+  const [agents, maps, tiers] = await Promise.all([
+    get('https://valorant-api.com/v1/agents?isPlayableCharacter=true'),
+    get('https://valorant-api.com/v1/maps'),
+    get('https://valorant-api.com/v1/competitivetiers'),
+  ]);
+  for (const a of agents) assets.agents[a.displayName.toLowerCase()] = { icon: a.displayIcon, role: a.role?.displayName, roleIcon: a.role?.displayIcon };
+  for (const m of maps) assets.maps[m.displayName.toLowerCase()] ||= { list: m.listViewIcon, splash: m.splash };
+  for (const t of (tiers.at?.(-1)?.tiers || [])) assets.tiers[t.tier] = t.largeIcon;
+  const bg = assets.maps[BG_MAP.toLowerCase()]?.splash;
+  if (bg) document.querySelector('#bg').style.setProperty('--bg-img', `url("${bg}")`);
+})();
+const agentOf = (name) => assets.agents[String(name).toLowerCase()] || {};
+const mapOf = (name) => assets.maps[String(name).toLowerCase()] || {};
+const img = (src, alt = '') => src ? `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy">` : `<img alt="">`;
+
+function playerCard(p, i) {
+  if (p.error) return `<div class="card tinted" style="--c:${color(i)}">
+    <div class="name">${esc(p.name)} <span>#${esc(p.tag)}</span></div><div class="err">${esc(p.error)}</div></div>`;
+  const s = p.stats, r = p.rank, ch = r.lastChange;
+  const rankIcon = assets.tiers[r.tierId];
+  return `<div class="card player tinted" style="--c:${color(i)}">
+    <div class="banner" style="${p.banner ? `--banner:url('${esc(p.banner)}')` : ''}"></div>
+    <div class="player-body">
+      <div class="player-head">${p.card ? `<img class="avatar" src="${esc(p.card)}" alt="">` : ''}
+        <div><div class="name">${esc(p.name)} <span>#${esc(p.tag)}</span></div>
+        <div class="muted">Level ${p.level ?? '?'}${r.peak ? ' · Peak ' + esc(r.peak) : ''}</div></div></div>
+      <div class="rank-row">${rankIcon ? img(rankIcon, r.current) : ''}
+        <div style="flex:1"><div class="rank-name">${esc(r.current)}</div>
+          <div class="muted">${r.rr != null ? r.rr + ' RR' : ''}
+          ${ch ? ` · <span class="${ch > 0 ? 'rr-up' : 'rr-down'}">${ch > 0 ? '+' : ''}${ch} last game</span>` : ''}</div>
+          ${r.rr != null ? `<div class="rr-track"><i style="width:${Math.min(r.rr, 100)}%"></i></div>` : ''}</div></div>
+      <div class="mini"><div><b>${s.winRate}%</b><span>Win</span></div>
+        <div><b>${s.kd}</b><span>K/D</span></div><div><b>${s.acs}</b><span>ACS</span></div></div>
+      <div class="form">${s.recent.map((m) => `<span class="pill ${m.result}" title="${esc(m.map)} ${esc(m.score)}">${m.result}</span>`).join('')}</div>
+    </div></div>`;
+}
 
 function render(data) {
   const ps = data.players;
   const ok = ps.filter((p) => !p.error && p.stats.matches);
-  // The API still uses episode numbers; from Episode 10 (2025) on, Riot names them by year: e10 = V25, e11 = V26.
+  const ci = (p) => color(ps.indexOf(p));
   const actName = (a) => { const m = /^e(\d+)a(\d+)$/i.exec(a || ''); if (!m) return a;
     const ep = +m[1]; return ep >= 10 ? `V${ep + 15} Act ${m[2]}` : `Episode ${ep} Act ${m[2]}`; };
-  $('#scope').textContent = '· competitive · ' + (data.act ? actName(data.act) : 'current act');
+  $('#scope').textContent = 'Competitive · ' + (data.act ? actName(data.act) : 'current act');
   $('#updated').textContent = 'Updated ' + new Date(data.updatedAt).toLocaleTimeString();
 
-  $('#players').innerHTML = ps.map((p, i) => {
-    if (p.error) return `<div class="card player" style="--c:${color(i)}">
-      <div class="name">${esc(p.name)} <span>#${esc(p.tag)}</span></div><div class="err">${esc(p.error)}</div></div>`;
-    const s = p.stats, ch = p.rank.lastChange;
-    return `<div class="card player" style="--c:${color(i)}">
-      <div class="player-head">${p.card ? `<img src="${esc(p.card)}" alt="">` : ''}
-        <div><div class="name">${esc(p.name)} <span>#${esc(p.tag)}</span></div>
-        <div class="muted">Level ${p.level ?? '?'}${p.rank.peak ? ' · Peak ' + esc(p.rank.peak) : ''}</div></div></div>
-      <div class="rank">${esc(p.rank.current)}${p.rank.rr != null ? ` <span class="muted">${p.rank.rr} RR</span>` : ''}
-        ${ch ? `<span class="${ch > 0 ? 'rr-up' : 'rr-down'}" style="font-size:14px">${ch > 0 ? '+' : ''}${ch}</span>` : ''}</div>
-      <div class="mini"><div><b>${s.winRate}%</b><span class="muted">Win</span></div>
-        <div><b>${s.kd}</b><span class="muted">K/D</span></div><div><b>${s.acs}</b><span class="muted">ACS</span></div></div>
-      <div class="form">${s.recent.map((m) => `<span class="pill ${m.result}" title="${esc(m.map)} ${esc(m.score)}">${m.result}</span>`).join('')}</div>
-    </div>`;
+  $('#players').innerHTML = ps.map(playerCard).join('');
+
+  // Head to head: one column per player; each stat bar is scaled to the best value in the trio.
+  const best = {}, max = {};
+  for (const [, key, higher] of METRICS) {
+    const vals = ok.map((p) => p.stats[key]);
+    max[key] = Math.max(...vals, 0.0001);
+    best[key] = higher == null || ok.length < 2 ? null : (higher ? Math.max : Math.min)(...vals);
+  }
+  $('#compare').innerHTML = ok.map((p) => {
+    const leads = METRICS.filter(([, k]) => best[k] != null && p.stats[k] === best[k]).length;
+    const total = METRICS.filter(([, , h]) => h != null).length;
+    return `<div class="card tinted" style="--c:${ci(p)}">
+      <div class="col-title"><span class="dot"></span>${esc(p.name)}<span class="leads">LEADS ${leads}/${total}</span></div>
+      ${METRICS.map(([label, key, higher, suf]) => {
+        const v = p.stats[key];
+        const pct = higher === false ? (Math.min(...ok.map((q) => q.stats[key])) / Math.max(v, 0.0001)) * 100 : (v / max[key]) * 100;
+        return `<div class="stat ${v === best[key] ? 'best' : ''}"><div class="stat-top"><span>${label}</span><b>${v}${suf}</b></div>
+          <div class="bar"><i style="width:${Math.max(4, Math.min(100, pct))}%"></i></div></div>`;
+      }).join('')}</div>`;
   }).join('');
 
-  // Head-to-head table with the leader highlighted per row
-  $('#compare').innerHTML = `<tr><th>Stat</th>${ok.map((p) => `<th style="color:${color(ps.indexOf(p))}">${esc(p.name)}</th>`).join('')}</tr>` +
-    METRICS.map(([label, key, higher, suf]) => {
-      const vals = ok.map((p) => p.stats[key]);
-      const best = higher == null || ok.length < 2 ? null : (higher ? Math.max : Math.min)(...vals);
-      return `<tr><td>${label}</td>${vals.map((v) => `<td class="${v === best ? 'best' : ''}">${v}${suf}</td>`).join('')}</tr>`;
-    }).join('');
+  // Agents: icon + role, plus a role-split bar across all games this act
+  $('#agents').innerHTML = ok.map((p) => {
+    const roles = {};
+    for (const a of p.stats.agents) { const r = agentOf(a.name).role || 'Other'; roles[r] = (roles[r] || 0) + a.matches; }
+    const total = p.stats.matches;
+    const roleBar = Object.entries(roles).sort((a, b) => b[1] - a[1]);
+    return `<div class="card tinted" style="--c:${ci(p)}">
+      <div class="col-title"><span class="dot"></span>${esc(p.name)}</div>
+      <div class="roles">${roleBar.map(([r, n]) => `<i title="${esc(r)} ${n}g" style="width:${(n / total) * 100}%;background:${ROLE_COLORS[r] || '#666'}"></i>`).join('')}</div>
+      <div class="role-legend">${roleBar.map(([r, n]) => `<span style="--rc:${ROLE_COLORS[r] || '#666'}">${esc(r)} ${Math.round((n / total) * 100)}%</span>`).join('')}</div>
+      ${p.stats.agents.slice(0, 5).map((a) => {
+        const info = agentOf(a.name), wr = Math.round((a.wins / a.matches) * 100);
+        return `<div class="agent">${img(info.icon, a.name)}
+          <div class="agent-main"><div class="agent-name">${esc(a.name)}</div>
+            <div class="role">${info.roleIcon ? `<img src="${esc(info.roleIcon)}" alt="">` : ''}${esc(info.role || '')} · ${a.matches} games</div></div>
+          <div class="agent-stats"><b class="${wr >= 50 ? 'rr-up' : 'rr-down'}">${wr}%</b><div class="muted">${(a.kills / Math.max(a.deaths, 1)).toFixed(2)} K/D</div></div>
+        </div>`;
+      }).join('')}</div>`;
+  }).join('');
 
-  $('#agents').innerHTML = ok.map((p) => `<div class="card" style="--c:${color(ps.indexOf(p))}">
-    <div class="name" style="margin-bottom:8px">${esc(p.name)}</div>
-    ${p.stats.agents.slice(0, 5).map((a) => `<div class="list-row"><span>${esc(a.name)} <span class="muted">${a.matches}g</span></span>
-      <span>${Math.round((a.wins / a.matches) * 100)}% · ${(a.kills / Math.max(a.deaths, 1)).toFixed(2)} K/D</span></div>`).join('')}
-  </div>`).join('');
-
-  $('#maps').innerHTML = ok.map((p) => `<div class="card" style="--c:${color(ps.indexOf(p))}">
-    <div class="name" style="margin-bottom:8px">${esc(p.name)}</div>
+  // Maps: each row uses the map's art as its background
+  $('#maps').innerHTML = ok.map((p) => `<div class="card tinted" style="--c:${ci(p)}">
+    <div class="col-title"><span class="dot"></span>${esc(p.name)}</div>
     ${p.stats.maps.map((m) => {
-      const wr = Math.round((m.wins / m.matches) * 100);
-      return `<div style="padding:5px 0"><div class="list-row" style="border:0;padding:0"><span>${esc(m.name)} <span class="muted">${m.matches}g</span></span><span>${wr}%</span></div>
-        <div class="bar"><i style="width:${wr}%"></i></div></div>`;
-    }).join('')}
-  </div>`).join('');
+      const wr = Math.round((m.wins / m.matches) * 100), art = mapOf(m.name).list;
+      return `<div class="map" style="${art ? `--map:url('${esc(art)}')` : ''}">
+        <span><b>${esc(m.name)}</b> <span class="muted">${m.matches}g</span></span>
+        <span class="wr ${wr >= 50 ? 'good' : 'bad'}">${wr}%</span><i class="fill" style="width:${wr}%"></i></div>`;
+    }).join('')}</div>`).join('');
 
-  $('#recent').innerHTML = ok.map((p) => `<div class="card">
-    <div class="name" style="margin-bottom:8px;color:${color(ps.indexOf(p))}">${esc(p.name)}</div>
-    ${p.stats.recent.map((m) => `<div class="list-row"><span><span class="pill ${m.result}">${m.result}</span> ${esc(m.map)} <span class="muted">${esc(m.agent)}</span></span>
-      <span>${esc(m.kda)} <span class="muted">${esc(m.score)}</span></span></div>`).join('')}
+  $('#recent').innerHTML = ok.map((p) => `<div class="card tinted" style="--c:${ci(p)}">
+    <div class="col-title"><span class="dot"></span>${esc(p.name)}</div>
+    ${p.stats.recent.map((m) => `<div class="match" style="--rc:${m.result === 'W' ? 'var(--win)' : m.result === 'L' ? 'var(--loss)' : 'var(--muted)'}">
+      ${img(agentOf(m.agent).icon, m.agent)}
+      <div class="mid"><b>${esc(m.map)}</b> <span class="muted">${esc(m.agent)}</span></div>
+      <span class="kda">${esc(m.kda)}</span> <span class="pill ${m.result}">${esc(m.score)}</span></div>`).join('')}
   </div>`).join('');
 
   $('#status').hidden = true; $('#app').hidden = false;
@@ -150,6 +296,7 @@ async function load(force) {
     const res = await fetch('/api/stats' + (force ? '?refresh' : ''));
     const data = await res.json();
     if (data.error) throw new Error(data.error);
+    await assetsReady;
     render(data);
   } catch (e) {
     $('#status').hidden = false; $('#status').textContent = 'Failed to load: ' + e.message;

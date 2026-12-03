@@ -131,6 +131,7 @@ async function getPlayer(cfg, { name, tag }) {
       name: account?.name || name, tag: account?.tag || tag,
       level: account?.account_level ?? null,
       card: account?.card?.small || null,
+      banner: account?.card?.wide || null,
       rank, matches,
     };
   } catch (err) {
