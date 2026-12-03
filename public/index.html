@@ -436,7 +436,10 @@ function rankChart(hist, c) {
 function renderRankHistory(ok, ci) {
   $('#rankhist').innerHTML = ok.map((p) => {
     const hist = (p.rankHistory || []).slice(-20);
-    const net = hist.reduce((a, h) => a + (h.change || 0), 0);
+    // Net from actual rating (first game's starting point to now). Summing per-game changes can overstate
+    // losses when derank protection holds you at 0 RR.
+    const rated = hist.filter((h) => typeof h.elo === 'number');
+    const net = rated.length ? rated.at(-1).elo - (rated[0].elo - (rated[0].change || 0)) : hist.reduce((a, h) => a + (h.change || 0), 0);
     return `<div class="card tinted" style="--c:${ci(p)}">${title(p)}
       ${rankChart(hist, ci(p))}
       ${hist.length ? `<div class="rr-summary"><span class="muted">Last ${hist.length} ranked games</span>
