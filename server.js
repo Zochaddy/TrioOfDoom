@@ -122,17 +122,58 @@ async function getMatches(cfg, name, tag) {
   return all;
 }
 
+// Convert a full v4 match into the same shape as a stored match, from this player's point of view.
+function fromV4(m, account) {
+  const md = m.metadata || {};
+  const me = (m.players || []).find((pl) => pl.puuid === account?.puuid)
+    || (m.players || []).find((pl) => pl.name?.toLowerCase() === account?.name?.toLowerCase() && pl.tag?.toLowerCase() === account?.tag?.toLowerCase());
+  if (!me) return null;
+  const rounds = (team) => (m.teams || []).find((t) => String(t.team_id).toLowerCase() === team)?.rounds?.won;
+  const st = me.stats || {};
+  return {
+    source: 'v4',
+    meta: { id: md.match_id, map: { name: md.map?.name }, started_at: md.started_at, season: md.season },
+    stats: {
+      team: me.team_id, kills: st.kills, deaths: st.deaths, assists: st.assists, score: st.score,
+      damage: { made: st.damage?.dealt }, shots: { head: st.headshots, body: st.bodyshots, leg: st.legshots },
+      character: { name: me.agent?.name },
+    },
+    teams: { red: rounds('red'), blue: rounds('blue') },
+  };
+}
+
+// Latest 10 competitive games straight from the match endpoint. Picks up games HenrikDev hasn't
+// stored yet (and asking for them should prompt HenrikDev to store them). Failure here is non-fatal.
+async function getLatest(cfg, name, tag, account) {
+  try {
+    const list = await henrik(`/v4/matches/${cfg.region}/${cfg.platform || 'pc'}/${enc(name)}/${enc(tag)}?mode=competitive&size=10`);
+    return (list || []).map((m) => fromV4(m, account)).filter(Boolean);
+  } catch (err) {
+    console.warn(`latest matches failed for ${name}#${tag}: ${err.message}`);
+    return [];
+  }
+}
+
+function mergeMatches(stored, latest) {
+  const seen = new Set(stored.map((m) => m.meta?.id).filter(Boolean));
+  const extra = latest.filter((m) => m.meta?.id && !seen.has(m.meta.id));
+  const all = [...extra, ...stored].sort((a, b) => new Date(b.meta?.started_at) - new Date(a.meta?.started_at));
+  return { all, added: extra.length };
+}
+
 async function getPlayer(cfg, { name, tag }) {
   try {
     const account = await henrik(`/v1/account/${enc(name)}/${enc(tag)}`);
     const rank = await getRank(cfg.region, cfg.platform || 'pc', name, tag);
-    const matches = await getMatches(cfg, name, tag);
+    const latest = await getLatest(cfg, name, tag, account);
+    const stored = await getMatches(cfg, name, tag);
+    const { all: matches, added } = mergeMatches(stored, latest);
     return {
       name: account?.name || name, tag: account?.tag || tag,
       level: account?.account_level ?? null,
       card: account?.card?.small || null,
       banner: account?.card?.wide || null,
-      rank, matches,
+      rank, matches, latestFetched: latest.length, latestAdded: added,
     };
   } catch (err) {
     return { name, tag, error: err.message };
@@ -151,15 +192,17 @@ async function getAll(force) {
   for (const p of cfg.players) raw.push(await getPlayer(cfg, p)); // sequential = gentle on rate limits
 
   // The current act is the act of the most recent match played by anyone in the squad.
-  const newest = raw.flatMap((p) => p.matches?.slice(0, 1) || [])
+  // Decide the act from stored matches only, so an oddly-labelled v4 match can't hijack it.
+  const newest = raw.flatMap((p) => p.matches?.filter((m) => m.source !== 'v4').slice(0, 1) || [])
     .sort((a, b) => new Date(b.meta?.started_at) - new Date(a.meta?.started_at))[0];
   const act = seasonOf(newest);
 
-  const players = raw.map(({ matches, ...p }) => p.error ? p : {
+  const players = raw.map(({ matches, latestFetched, latestAdded, ...p }) => p.error ? p : {
     ...p, stats: aggregate(matches.filter((m) => seasonOf(m) === act)),
     // Diagnostics: what the API returned, so gaps vs other trackers can be traced.
     debug: {
-      fetched: matches.length,
+      fetched: matches.length, latestFetched, latestAdded,
+      latestSeasons: [...new Set(matches.filter((m) => m.source === 'v4').map(seasonOf))],
       seasons: matches.reduce((acc, m) => { const k = seasonOf(m) ?? 'none'; acc[k] = (acc[k] || 0) + 1; return acc; }, {}),
       newest: matches[0]?.meta?.started_at ?? null,
       oldest: matches.at(-1)?.meta?.started_at ?? null,
