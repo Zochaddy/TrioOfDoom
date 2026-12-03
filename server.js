@@ -1,0 +1,162 @@
+// Squad stats server: proxies the HenrikDev Valorant API (keeps the key server-side),
+// aggregates competitive stats per player, and serves the static frontend.
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+
+// --- tiny .env loader (no dependencies) ---
+const envPath = path.join(__dirname, '.env');
+if (fs.existsSync(envPath)) {
+  for (const line of fs.readFileSync(envPath, 'utf8').split('\n')) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+}
+
+const API_KEY = process.env.HENRIK_API_KEY;
+const PORT = Number(process.env.PORT) || 3000;
+const API = 'https://api.henrikdev.xyz/valorant';
+const loadConfig = () => JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
+
+if (!API_KEY) console.warn('⚠  HENRIK_API_KEY is not set — copy .env.example to .env and add your key.');
+
+async function henrik(urlPath) {
+  const res = await fetch(API + urlPath, { headers: { Authorization: API_KEY || '' } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = body?.errors?.[0]?.message || body?.message || res.statusText;
+    throw new Error(`${res.status} ${msg} (${urlPath})`);
+  }
+  return body.data;
+}
+
+const enc = encodeURIComponent;
+
+async function getRank(region, platform, name, tag) {
+  try {
+    const d = await henrik(`/v3/mmr/${region}/${platform}/${enc(name)}/${enc(tag)}`);
+    return {
+      current: d?.current?.tier?.name ?? 'Unrated',
+      tierId: d?.current?.tier?.id ?? 0,
+      rr: d?.current?.rr ?? null,
+      lastChange: d?.current?.last_change ?? null,
+      peak: d?.peak?.tier?.name ?? null,
+    };
+  } catch {
+    const d = await henrik(`/v2/mmr/${region}/${enc(name)}/${enc(tag)}`);
+    return {
+      current: d?.current_data?.currenttierpatched ?? 'Unrated',
+      tierId: d?.current_data?.currenttier ?? 0,
+      rr: d?.current_data?.ranking_in_tier ?? null,
+      lastChange: d?.current_data?.mmr_change_to_last_game ?? null,
+      peak: d?.highest_rank?.patched_tier ?? null,
+    };
+  }
+}
+
+function aggregate(matches) {
+  const t = { matches: 0, wins: 0, losses: 0, draws: 0, kills: 0, deaths: 0, assists: 0,
+    score: 0, rounds: 0, dmg: 0, head: 0, body: 0, leg: 0 };
+  const agents = {}, maps = {}, recent = [];
+
+  for (const m of matches) {
+    const s = m.stats || {};
+    const red = m.teams?.red, blue = m.teams?.blue;
+    if (red == null || blue == null) continue;
+    const team = String(s.team || '').toLowerCase();
+    const mine = team === 'red' ? red : blue, theirs = team === 'red' ? blue : red;
+    const result = mine > theirs ? 'W' : mine < theirs ? 'L' : 'D';
+    const rounds = red + blue;
+
+    t.matches++;
+    t[result === 'W' ? 'wins' : result === 'L' ? 'losses' : 'draws']++;
+    t.kills += s.kills || 0; t.deaths += s.deaths || 0; t.assists += s.assists || 0;
+    t.score += s.score || 0; t.rounds += rounds; t.dmg += s.damage?.made || 0;
+    t.head += s.shots?.head || 0; t.body += s.shots?.body || 0; t.leg += s.shots?.leg || 0;
+
+    const agent = s.character?.name || 'Unknown';
+    const a = (agents[agent] ||= { name: agent, matches: 0, wins: 0, kills: 0, deaths: 0 });
+    a.matches++; a.wins += result === 'W'; a.kills += s.kills || 0; a.deaths += s.deaths || 0;
+
+    const mapName = m.meta?.map?.name || 'Unknown';
+    const mp = (maps[mapName] ||= { name: mapName, matches: 0, wins: 0 });
+    mp.matches++; mp.wins += result === 'W';
+
+    if (recent.length < 10) recent.push({ result, map: mapName, agent, score: `${mine}-${theirs}`,
+      kda: `${s.kills || 0}/${s.deaths || 0}/${s.assists || 0}`, date: m.meta?.started_at });
+  }
+
+  const shots = t.head + t.body + t.leg;
+  const r = (n, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
+  return {
+    matches: t.matches, wins: t.wins, losses: t.losses, draws: t.draws,
+    winRate: t.matches ? r((t.wins / t.matches) * 100, 1) : 0,
+    kd: r(t.kills / Math.max(t.deaths, 1)),
+    kda: r((t.kills + t.assists) / Math.max(t.deaths, 1)),
+    avgKills: t.matches ? r(t.kills / t.matches, 1) : 0,
+    avgDeaths: t.matches ? r(t.deaths / t.matches, 1) : 0,
+    avgAssists: t.matches ? r(t.assists / t.matches, 1) : 0,
+    acs: t.rounds ? Math.round(t.score / t.rounds) : 0,
+    adr: t.rounds ? Math.round(t.dmg / t.rounds) : 0,
+    hsPct: shots ? r((t.head / shots) * 100, 1) : 0,
+    agents: Object.values(agents).sort((a, b) => b.matches - a.matches),
+    maps: Object.values(maps).sort((a, b) => b.matches - a.matches),
+    recent,
+  };
+}
+
+async function getPlayer(cfg, { name, tag }) {
+  const region = cfg.region, platform = cfg.platform || 'pc';
+  try {
+    const account = await henrik(`/v1/account/${enc(name)}/${enc(tag)}`);
+    const [rank, matches] = await Promise.all([
+      getRank(region, platform, name, tag),
+      henrik(`/v1/stored-matches/${region}/${enc(name)}/${enc(tag)}?mode=competitive&size=${cfg.matchCount || 50}`),
+    ]);
+    return {
+      name: account?.name || name, tag: account?.tag || tag,
+      level: account?.account_level ?? null,
+      card: account?.card?.small || null,
+      rank, stats: aggregate(matches || []),
+    };
+  } catch (err) {
+    return { name, tag, error: err.message };
+  }
+}
+
+let cache = { at: 0, data: null };
+async function getAll(force) {
+  const cfg = loadConfig();
+  const ttl = (cfg.cacheMinutes ?? 5) * 60_000;
+  const age = Date.now() - cache.at;
+  // Forced refreshes are throttled to once a minute so a public URL can't burn the API rate limit.
+  if (cache.data && (force ? age < 60_000 : age < ttl)) return cache.data;
+  const players = [];
+  for (const p of cfg.players) players.push(await getPlayer(cfg, p)); // sequential = gentle on rate limits
+  cache = { at: Date.now(), data: { updatedAt: new Date().toISOString(), players } };
+  return cache.data;
+}
+
+const MIME = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/api/stats') {
+    try {
+      const data = await getAll(url.searchParams.has('refresh'));
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(data));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: e.message }));
+    }
+    return;
+  }
+  const file = path.join(__dirname, 'public', url.pathname === '/' ? 'index.html' : path.normalize(url.pathname));
+  if (!file.startsWith(path.join(__dirname, 'public'))) { res.writeHead(403); return res.end(); }
+  fs.readFile(file, (err, buf) => {
+    if (err) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+    res.end(buf);
+  });
+}).listen(PORT, () => console.log(`Squad stats running at http://localhost:${PORT}`));

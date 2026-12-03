@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: squad-stats
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: node server.js
+    envVars:
+      - key: HENRIK_API_KEY
+        sync: false # you'll paste this in the Render dashboard; it never goes in the repo

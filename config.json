@@ -1,0 +1,11 @@
+{
+  "region": "na",
+  "platform": "pc",
+  "matchCount": 50,
+  "cacheMinutes": 5,
+  "players": [
+    { "name": "Ikalgo", "tag": "moka" },
+    { "name": "Zochaddy", "tag": "pupu" },
+    { "name": "Skwhys", "tag": "5428" }
+  ]
+}

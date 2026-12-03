@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squad Stats</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e8eaf0; --muted: #8a90a0;
+    --win: #3ecf8e; --loss: #f0616d; --best: #f5c451;
+    --p0: #5b9cff; --p1: #c77dff; --p2: #ff9f5b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 20px 28px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 20px; letter-spacing: .5px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 32px 0 12px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 0 24px 60px; }
+  button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .player { border-top: 3px solid var(--c); }
+  .player-head { display: flex; gap: 12px; align-items: center; }
+  .player-head img { width: 48px; height: 48px; border-radius: 8px; }
+  .name { font-weight: 700; font-size: 17px; }
+  .name span { color: var(--muted); font-weight: 400; }
+  .rank { margin-top: 14px; font-size: 22px; font-weight: 700; }
+  .rr-up { color: var(--win); } .rr-down { color: var(--loss); }
+  .mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; text-align: center; }
+  .mini b { display: block; font-size: 18px; }
+  .err { color: var(--loss); font-size: 13px; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  td.best { color: var(--best); font-weight: 700; }
+  td.best::after { content: " ★"; font-size: 11px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .bar > i { display: block; height: 100%; background: var(--c); }
+  .list-row { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .list-row:last-child { border: 0; }
+  .pill { display: inline-block; width: 22px; text-align: center; border-radius: 4px; font-weight: 700; font-size: 12px; }
+  .W { background: color-mix(in srgb, var(--win) 25%, transparent); color: var(--win); }
+  .L { background: color-mix(in srgb, var(--loss) 25%, transparent); color: var(--loss); }
+  .D { background: var(--line); color: var(--muted); }
+  .form { display: flex; gap: 4px; margin-top: 12px; }
+  #status { text-align: center; padding: 60px 0; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Squad Stats <span class="muted">· competitive</span></h1>
+  <div><span id="updated" class="muted"></span> <button id="refresh">Refresh</button></div>
+</header>
+<main>
+  <div id="status">Loading stats…</div>
+  <div id="app" hidden>
+    <div id="players" class="grid" style="margin-top:24px"></div>
+    <h2>Head to head</h2>
+    <div class="card" style="padding:0;overflow-x:auto"><table id="compare"></table></div>
+    <h2>Top agents</h2>
+    <div id="agents" class="grid"></div>
+    <h2>Maps</h2>
+    <div id="maps" class="grid"></div>
+    <h2>Recent matches</h2>
+    <div id="recent" class="grid"></div>
+  </div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const color = (i) => `var(--p${i % 3})`;
+
+// [label, key, higherIsBetter, suffix]
+const METRICS = [
+  ['Matches', 'matches', null, ''],
+  ['Win rate', 'winRate', true, '%'],
+  ['K/D', 'kd', true, ''],
+  ['KDA', 'kda', true, ''],
+  ['ACS', 'acs', true, ''],
+  ['ADR', 'adr', true, ''],
+  ['Headshot %', 'hsPct', true, '%'],
+  ['Kills / game', 'avgKills', true, ''],
+  ['Deaths / game', 'avgDeaths', false, ''],
+  ['Assists / game', 'avgAssists', true, ''],
+];
+
+function render(data) {
+  const ps = data.players;
+  const ok = ps.filter((p) => !p.error && p.stats.matches);
+  $('#updated').textContent = 'Updated ' + new Date(data.updatedAt).toLocaleTimeString();
+
+  $('#players').innerHTML = ps.map((p, i) => {
+    if (p.error) return `<div class="card player" style="--c:${color(i)}">
+      <div class="name">${esc(p.name)} <span>#${esc(p.tag)}</span></div><div class="err">${esc(p.error)}</div></div>`;
+    const s = p.stats, ch = p.rank.lastChange;
+    return `<div class="card player" style="--c:${color(i)}">
+      <div class="player-head">${p.card ? `<img src="${esc(p.card)}" alt="">` : ''}
+        <div><div class="name">${esc(p.name)} <span>#${esc(p.tag)}</span></div>
+        <div class="muted">Level ${p.level ?? '?'}${p.rank.peak ? ' · Peak ' + esc(p.rank.peak) : ''}</div></div></div>
+      <div class="rank">${esc(p.rank.current)}${p.rank.rr != null ? ` <span class="muted">${p.rank.rr} RR</span>` : ''}
+        ${ch ? `<span class="${ch > 0 ? 'rr-up' : 'rr-down'}" style="font-size:14px">${ch > 0 ? '+' : ''}${ch}</span>` : ''}</div>
+      <div class="mini"><div><b>${s.winRate}%</b><span class="muted">Win</span></div>
+        <div><b>${s.kd}</b><span class="muted">K/D</span></div><div><b>${s.acs}</b><span class="muted">ACS</span></div></div>
+      <div class="form">${s.recent.map((m) => `<span class="pill ${m.result}" title="${esc(m.map)} ${esc(m.score)}">${m.result}</span>`).join('')}</div>
+    </div>`;
+  }).join('');
+
+  // Head-to-head table with the leader highlighted per row
+  $('#compare').innerHTML = `<tr><th>Stat</th>${ok.map((p) => `<th style="color:${color(ps.indexOf(p))}">${esc(p.name)}</th>`).join('')}</tr>` +
+    METRICS.map(([label, key, higher, suf]) => {
+      const vals = ok.map((p) => p.stats[key]);
+      const best = higher == null || ok.length < 2 ? null : (higher ? Math.max : Math.min)(...vals);
+      return `<tr><td>${label}</td>${vals.map((v) => `<td class="${v === best ? 'best' : ''}">${v}${suf}</td>`).join('')}</tr>`;
+    }).join('');
+
+  $('#agents').innerHTML = ok.map((p) => `<div class="card" style="--c:${color(ps.indexOf(p))}">
+    <div class="name" style="margin-bottom:8px">${esc(p.name)}</div>
+    ${p.stats.agents.slice(0, 5).map((a) => `<div class="list-row"><span>${esc(a.name)} <span class="muted">${a.matches}g</span></span>
+      <span>${Math.round((a.wins / a.matches) * 100)}% · ${(a.kills / Math.max(a.deaths, 1)).toFixed(2)} K/D</span></div>`).join('')}
+  </div>`).join('');
+
+  $('#maps').innerHTML = ok.map((p) => `<div class="card" style="--c:${color(ps.indexOf(p))}">
+    <div class="name" style="margin-bottom:8px">${esc(p.name)}</div>
+    ${p.stats.maps.map((m) => {
+      const wr = Math.round((m.wins / m.matches) * 100);
+      return `<div style="padding:5px 0"><div class="list-row" style="border:0;padding:0"><span>${esc(m.name)} <span class="muted">${m.matches}g</span></span><span>${wr}%</span></div>
+        <div class="bar"><i style="width:${wr}%"></i></div></div>`;
+    }).join('')}
+  </div>`).join('');
+
+  $('#recent').innerHTML = ok.map((p) => `<div class="card">
+    <div class="name" style="margin-bottom:8px;color:${color(ps.indexOf(p))}">${esc(p.name)}</div>
+    ${p.stats.recent.map((m) => `<div class="list-row"><span><span class="pill ${m.result}">${m.result}</span> ${esc(m.map)} <span class="muted">${esc(m.agent)}</span></span>
+      <span>${esc(m.kda)} <span class="muted">${esc(m.score)}</span></span></div>`).join('')}
+  </div>`).join('');
+
+  $('#status').hidden = true; $('#app').hidden = false;
+}
+
+async function load(force) {
+  $('#refresh').disabled = true;
+  try {
+    const res = await fetch('/api/stats' + (force ? '?refresh' : ''));
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    render(data);
+  } catch (e) {
+    $('#status').hidden = false; $('#status').textContent = 'Failed to load: ' + e.message;
+  } finally { $('#refresh').disabled = false; }
+}
+$('#refresh').onclick = () => load(true);
+load();
+</script>
+</body>
+</html>
