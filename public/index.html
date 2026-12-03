@@ -10,7 +10,7 @@
 <style>
   :root {
     --text: #eef4f3; --muted: #9fb3b1; --line: rgba(255,255,255,.09);
-    --panel: rgba(10, 22, 26, .72); --panel-2: rgba(255,255,255,.04);
+    --panel: rgba(10, 22, 26, .86); --panel-2: rgba(255,255,255,.04);
     --win: #3ee0a8; --loss: #ff5d6c; --best: #ffd166;
     --p0: #36d6c8; --p1: #ff7a5c; --p2: #b58cff;
   }
@@ -22,7 +22,7 @@
   }
   /* Breeze splash behind everything, darkened so text stays readable */
   #bg {
-    position: fixed; inset: 0; z-index: -1;
+    position: fixed; will-change: transform; inset: 0; z-index: -1;
     background:
       linear-gradient(180deg, rgba(4,16,20,.55) 0%, rgba(4,16,20,.85) 45%, rgba(4,14,18,.97) 100%),
       var(--bg-img, none) center / cover no-repeat;
@@ -35,7 +35,6 @@
     margin: 0; font: 700 clamp(30px, 5vw, 52px)/1 Oswald, sans-serif; text-transform: uppercase; letter-spacing: 1px;
     text-shadow: 0 4px 24px rgba(0,0,0,.6);
   }
-  h1 em { font-style: normal; color: var(--p0); }
   .sub { margin-top: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; font-size: 12px; font-weight: 700; }
   h2 {
     font: 700 18px Oswald, sans-serif; text-transform: uppercase; letter-spacing: 2px;
@@ -53,7 +52,6 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
   .card {
     background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
-    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     box-shadow: 0 10px 30px rgba(0,0,0,.25);
   }
   .tinted { border-top: 3px solid var(--c); }
@@ -136,7 +134,7 @@
 <div id="bg"></div>
 <header>
   <div>
-    <h1>Trio Of <em>Doom</em> and Despair</h1>
+    <h1>Trio Of Doom and Despair</h1>
     <div class="sub" id="scope">Competitive</div>
   </div>
   <div><span id="updated" class="muted"></span> <button id="refresh">Refresh</button></div>
