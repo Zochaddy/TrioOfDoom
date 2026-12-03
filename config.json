@@ -1,9 +1,7 @@
 {
   "region": "na",
   "platform": "pc",
-  "scope": "act",
   "maxPages": 5,
-  "matchCount": 50,
   "cacheMinutes": 5,
   "players": [
     {

@@ -2,7 +2,7 @@
   "name": "squad-stats",
   "version": "1.0.0",
   "private": true,
-  "description": "Valorant stat comparison for three friends",
+  "description": "Trio Of Doom and Despair — Valorant current-act stat comparison",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
