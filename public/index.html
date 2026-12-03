@@ -90,7 +90,9 @@ const METRICS = [
 function render(data) {
   const ps = data.players;
   const ok = ps.filter((p) => !p.error && p.stats.matches);
-  const actName = (a) => { const m = /^e(\d+)a(\d+)$/i.exec(a || ''); return m ? `Episode ${m[1]} Act ${m[2]}` : a; };
+  // The API still uses episode numbers; from Episode 10 (2025) on, Riot names them by year: e10 = V25, e11 = V26.
+  const actName = (a) => { const m = /^e(\d+)a(\d+)$/i.exec(a || ''); if (!m) return a;
+    const ep = +m[1]; return ep >= 10 ? `V${ep + 15} Act ${m[2]}` : `Episode ${ep} Act ${m[2]}`; };
   $('#scope').textContent = '· competitive · ' + (data.act ? actName(data.act) : 'current act');
   $('#updated').textContent = 'Updated ' + new Date(data.updatedAt).toLocaleTimeString();
 
