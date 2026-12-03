@@ -142,7 +142,7 @@
   .arrow.up { color: var(--win); } .arrow.down { color: var(--loss); } .arrow.flat { color: var(--muted); }
 
   /* Games together */
-  .tg { display: grid; grid-template-columns: 1fr 42px 58px 48px 44px; gap: 4px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .tg { display: grid; grid-template-columns: 1fr 46px 64px 64px 46px; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
   .tg:last-child { border: 0; }
   .tg.head { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; padding-top: 0; }
   .tg > :not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
@@ -463,6 +463,11 @@ document.addEventListener('mouseover', (e) => {
     <span class="muted">${esc(h.tier || '')} ${h.rr ?? ''} RR · ${fmtDate(h.date)}</span>`;
   tip.style.left = `${h.x * 100}%`; tip.style.top = `${h.y * wrap.offsetHeight}px`; tip.hidden = false;
 });
+// Opening/closing "Show as table" on one rank history card does the same on all of them.
+document.addEventListener('toggle', (e) => {
+  if (!e.target.matches?.('#rankhist details')) return;
+  for (const d of document.querySelectorAll('#rankhist details')) if (d.open !== e.target.open) d.open = e.target.open;
+}, true);
 document.addEventListener('mouseout', (e) => {
   const hit = e.target.closest?.('.chart-wrap .hit');
   if (hit) hit.closest('.chart-wrap').querySelector('.tip').hidden = true;
