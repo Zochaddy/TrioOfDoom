@@ -41,6 +41,7 @@
     font: 700 18px Oswald, sans-serif; text-transform: uppercase; letter-spacing: 2px;
     margin: 44px 0 14px; display: flex; align-items: center; gap: 12px;
   }
+  .h2-note { color: var(--muted); font-size: 14px; letter-spacing: 1px; margin-left: -4px; }
   h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
   main { max-width: 1140px; margin: 0 auto; padding: 0 24px 80px; }
   button {
@@ -145,7 +146,7 @@
   <div id="status">Loading stats… (if the site was asleep this can take up to a minute)</div>
   <div id="app" hidden>
     <div id="players" class="grid"></div>
-    <h2>Head to head</h2>
+    <h2>Head to head <span class="h2-note" id="h2h-note">(Last 50 Matches)</span></h2>
     <div id="compare" class="grid"></div>
     <h2>Top agents</h2>
     <div id="agents" class="grid"></div>
@@ -223,6 +224,7 @@ function render(data) {
   const ok = ps.filter((p) => !p.error && p.stats.matches);
   const ci = (p) => color(ps.indexOf(p));
   const n = data.window || 50;
+  $('#h2h-note').textContent = `(Last ${n} Matches)`;
   $('#scope').textContent = `Competitive · Last ${n} matches (rolling)`;
   $('#note').textContent = `Every stat below is from each player's ${n} most recent competitive matches. As new games are played, the oldest ones drop off.`;
   $('#updated').textContent = 'Updated ' + new Date(data.updatedAt).toLocaleTimeString();
