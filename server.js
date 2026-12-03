@@ -20,8 +20,16 @@ const loadConfig = () => JSON.parse(fs.readFileSync(path.join(__dirname, 'config
 
 if (!API_KEY) console.warn('⚠  HENRIK_API_KEY is not set — copy .env.example to .env and add your key.');
 
-async function henrik(urlPath) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function henrik(urlPath, attempt = 0) {
   const res = await fetch(API + urlPath, { headers: { Authorization: API_KEY || '' } });
+  // Rate limited: wait for the reset (capped at 20s) and retry up to twice.
+  if (res.status === 429 && attempt < 2) {
+    const wait = Math.min(Number(res.headers.get('retry-after') || res.headers.get('x-ratelimit-reset')) || 10, 20);
+    await sleep(wait * 1000);
+    return henrik(urlPath, attempt + 1);
+  }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = body?.errors?.[0]?.message || body?.message || res.statusText;
@@ -197,7 +205,11 @@ async function getAll(force) {
     .sort((a, b) => new Date(b.meta?.started_at) - new Date(a.meta?.started_at))[0];
   const act = seasonOf(newest);
 
-  const players = raw.map(({ matches, latestFetched, latestAdded, ...p }) => p.error ? p : {
+  // If a player fails this time (e.g. rate limit) but loaded before, keep their last good stats.
+  const prev = Object.fromEntries((cache.data?.players || []).filter((p) => !p.error).map((p) => [`${p.name}#${p.tag}`.toLowerCase(), p]));
+  const players = raw.map(({ matches, latestFetched, latestAdded, ...p }) => p.error
+    ? (prev[`${p.name}#${p.tag}`.toLowerCase()] ? { ...prev[`${p.name}#${p.tag}`.toLowerCase()], stale: true } : p)
+    : {
     ...p, stats: aggregate(matches.filter((m) => seasonOf(m) === act)),
     // Diagnostics: what the API returned, so gaps vs other trackers can be traced.
     debug: {
